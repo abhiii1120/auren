@@ -1,4 +1,6 @@
 import { Router } from "express";
+import { handleMessageController } from "../controller/ai.controller.js";
+import { authenticate } from "../middlewares/auth.middleware.js";
 
 const router = Router();
 
@@ -10,6 +12,6 @@ const router = Router();
  *  projectId:string
  * }
  */
-router.post('/message')
+router.post('/message',authenticate,handleMessageController)
 
 export default router;

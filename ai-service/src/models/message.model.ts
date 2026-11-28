@@ -1,28 +1,36 @@
 import mongoose, { type InferSchemaType } from "mongoose";
 
-const messageSchema = new mongoose.Schema({
-    content:{
-        type:String
+const messageSchema = new mongoose.Schema(
+  {
+    conversationId: {
+      type: String,
+      required: true,
+      ref: "Conversation",
     },
-    author:{
-        type:String,
-        enum:["user","ai","tool"],
-        default:"user"
+    content: {
+      type: String,
     },
-    toolCalls:[
-        {
-            arguments: Object,
-            id: String,
-            name:String,
-        }
+    author: {
+      type: String,
+      enum: ["user", "ai", "tool"],
+      default: "user",
+    },
+    toolCalls: [
+      {
+        arguments: Object,
+        id: String,
+        name: String,
+      },
     ],
-    toolCallId:String,
-},{
-    timestamps:true
-})
+    toolCallId: String,
+  },
+  {
+    timestamps: true,
+  },
+);
 
 export type Message = InferSchemaType<typeof messageSchema> & {
-    _id:mongoose.Types.ObjectId;
-}
+  _id: mongoose.Types.ObjectId;
+};
 
-export const MessageModel = mongoose.model<Message>("Message",messageSchema);
+export const MessageModel = mongoose.model<Message>("Message", messageSchema);

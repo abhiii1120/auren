@@ -4,45 +4,56 @@ metadata:
   name: pineapple
   labels:
     app.kubernetes.io/name: pineapple
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
 spec:
   ingressClassName: nginx
   rules:
-
-  - host: "*.preview.localhost"
-    http:
-      paths:
-      - pathType: Prefix
-        path: "/"
-        backend:
-          service:
-            name: project-service
-            port:
-              number: 80
-  - host: "*.file-system.localhost"
-    http:
-      paths:
-      - pathType: Prefix
-        path: "/"
-        backend:
-          service:
-            name: project-service
-            port:
-              number: 80
-  - http:
-      paths:
-      - pathType: Prefix
-        path: "/api/auth"
-        backend:
-          service:
-            name: auth-service
-            port: 
-              number: 80
-  - http:
-      paths:
-      - pathType: Prefix
-        path: "/api/projects"
-        backend:
-          service:
-            name: project-service
-            port: 
-              number: 80
+    - host: "*.preview.localhost"
+      http:
+        paths:
+          - pathType: Prefix
+            path: "/"
+            backend:
+              service:
+                name: project-service
+                port:
+                  number: 80
+    - host: "*.file-system.localhost"
+      http:
+        paths:
+          - pathType: Prefix
+            path: "/"
+            backend:
+              service:
+                name: project-service
+                port:
+                  number: 80
+    - http:
+        paths:
+          - pathType: Prefix
+            path: "/api/auth"
+            backend:
+              service:
+                name: auth-service
+                port:
+                  number: 80
+    - http:
+        paths:
+          - pathType: Prefix
+            path: "/api/projects"
+            backend:
+              service:
+                name: project-service
+                port:
+                  number: 80
+    - http:
+        paths:
+          - pathType: Prefix
+            path: "/api/ai"
+            backend:
+              service:
+                name: ai-service
+                port:
+                  number: 80

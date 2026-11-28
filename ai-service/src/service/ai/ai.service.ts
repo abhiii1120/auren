@@ -1,17 +1,17 @@
-import { ChatMistralAI } from "@langchain/mistralai";
-import { createAgent, HumanMessage } from "langchain";
+import { AIMessage, AIMessageChunk, createAgent, HumanMessage, ToolMessage } from "langchain";
 import * as z from 'zod';
 import { env } from "../../config/env.js";
-
+import { mainAgent } from "./fs.agent.js";
+import { ChatGoogle } from "@langchain/google";
 /**
  * @description accept the user first message and return the title of the conversation
  * @param message string
  * @returns string
  */
 export async function getConversationTitle(message:string):Promise<string> {
-    const model = new ChatMistralAI({
-        model:"mistral-small-latest",
-        apiKey:env.MISTRAL_API_KEY,
+    const model = new ChatGoogle({
+        model:"gemini-3.5-flash-lite",
+        apiKey:env.GEMINI_API_KEY,
     });
 
     const agent = createAgent({
@@ -34,4 +34,24 @@ export async function getConversationTitle(message:string):Promise<string> {
     })
 
     return response.structuredResponse.title
+}
+
+type MessageInConversation = HumanMessage | AIMessage | ToolMessage | AIMessageChunk
+
+/**
+ * @description accept the array of messages and return the streaming response from the AI
+ * @param messages array of messages
+ * @returns streaming response from the AI
+ */
+export async function handleUserMessage(messages:MessageInConversation[],projectId:string){
+    const stream = mainAgent.stream({
+        messages:messages
+    },{
+        configurable:{
+            podId:projectId
+        },
+        streamMode:["messages","values"]
+    })
+
+    return stream
 }
