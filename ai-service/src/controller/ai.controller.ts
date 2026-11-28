@@ -4,6 +4,8 @@ import { projectModel } from "../models/project.model.js";
 import type { Request, Response, NextFunction } from "express";
 import { AppError } from "../middlewares/error.middleware.js";
 import { getConversationTitle } from "../service/ai/ai.service.js";
+import { handleUserMessage } from "../service/ai/ai.service.js";
+import { HumanMessage, AIMessage, ToolMessage } from "langchain";
 
 export async function handleMessageController(
   req: Request,
@@ -18,9 +20,13 @@ export async function handleMessageController(
       throw new AppError(401, "Unauthorized");
     }
 
+    if (!req.body.content) {
+      throw new AppError(400, "Content is required");
+    }
+
     const project = await projectModel.findOne({
-      _id: req.body.projectId,
-      user: user.id,
+      projectId: req.body.projectId,
+      userId: user.id,
     });
 
     if (!project) {
@@ -62,7 +68,73 @@ export async function handleMessageController(
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache");
     res.setHeader("Connection", "keep-alive");
+
+    // Save user's incoming message
+    await MessageModel.create({
+      conversationId: conversation.id,
+      content: req.body.content,
+      author: "user",
+    });
+
+    const messages = await MessageModel.find({
+      conversationId: conversation.id,
+    });
+
+    const stream = await handleUserMessage(
+      messages.map((message) => {
+        if (message.author === "user") {
+          return new HumanMessage(message.content || "");
+        }
+
+        if (message.author === "ai") {
+          return new AIMessage({
+            content: message.content || "",
+            tool_calls: message.toolCalls?.map((toolcall) => {
+              return {
+                id: toolcall.id || "",
+                name: toolcall.name || "",
+                args: toolcall.arguments || {},
+              };
+            }),
+          });
+        }
+
+        return new ToolMessage({
+          content: message.content || "",
+          tool_call_id: message.toolCallId || "",
+          name: message.toolCalls?.[0]?.name || "",
+        });
+      }),
+      project.id,
+    );
+
+    let aiResponseText = "";
+
+    for await (const [mode, data] of stream) {
+      if (mode === "messages") {
+        const [token, metadata] = data;
+        const text =
+          token.text ??
+          (typeof token.content === "string" ? token.content : "");
+        aiResponseText += text;
+        res.write(`data: ${text}\n\n`);
+      }
+    }
+
+    if (aiResponseText) {
+      await MessageModel.create({
+        conversationId: conversation.id,
+        content: aiResponseText,
+        author: "ai",
+      });
+    }
+
+    res.end();
   } catch (error) {
+    if (res.headersSent) {
+      res.end();
+      return;
+    }
     next(error);
   }
 }
