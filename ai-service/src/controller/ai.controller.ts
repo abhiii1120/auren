@@ -192,7 +192,27 @@ export async function getConversationsController(
       user: user.id as any,
     }).sort({ updatedAt: -1 });
 
-    res.status(200).json({ conversations });
+    // Filter to conversations that have at least one message, and clean up empty ones
+    const conversationIds = conversations.map((c) => c._id.toString());
+    const existingMessages = await MessageModel.find({
+      conversationId: { $in: conversationIds },
+    }).select("conversationId");
+
+    const validIdSet = new Set(existingMessages.map((m) => m.conversationId));
+
+    const emptyIds = conversations
+      .filter((c) => !validIdSet.has(c._id.toString()))
+      .map((c) => c._id);
+
+    if (emptyIds.length > 0) {
+      await ConversationModel.deleteMany({ _id: { $in: emptyIds } });
+    }
+
+    const validConversations = conversations.filter((c) =>
+      validIdSet.has(c._id.toString()),
+    );
+
+    res.status(200).json({ conversations: validConversations });
   } catch (error) {
     next(error);
   }

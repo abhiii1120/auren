@@ -73,12 +73,19 @@ export const useChat = (projectId) => {
   }, [activeId, dispatch, messagesByConversation]);
 
   const createConversation = useCallback(() => {
-    if (AiService.enabled) {
-      dispatch(createConversationThunk(projectId));
-    } else {
-      dispatch(addLocalConversation(localConversation()));
+    // If the active conversation already has 0 messages, keep it instead of stacking blanks
+    if (
+      activeId &&
+      (!messagesByConversation[activeId] ||
+        messagesByConversation[activeId].length === 0)
+    ) {
+      return;
     }
-  }, [dispatch, projectId]);
+
+    // Only create a local draft - never create an entry in the backend until a message is sent
+    const newDraft = localConversation();
+    dispatch(addLocalConversation(newDraft));
+  }, [activeId, dispatch, messagesByConversation]);
 
   const selectConversation = useCallback(
     (conversationId) => {
