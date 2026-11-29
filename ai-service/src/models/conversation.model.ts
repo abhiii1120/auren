@@ -15,6 +15,8 @@ const conversationSchema = new mongoose.Schema({
     timestamps:true,
 })
 
-export type Conversation = InferSchemaType<typeof conversationSchema>;
+export type Conversation = InferSchemaType<typeof conversationSchema> & {
+  _id: mongoose.Types.ObjectId;
+};
 
 export const ConversationModel = mongoose.model<Conversation>('Conversation',conversationSchema);

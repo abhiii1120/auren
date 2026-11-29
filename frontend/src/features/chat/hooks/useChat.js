@@ -61,6 +61,17 @@ export const useChat = (projectId) => {
     if (AiService.enabled) dispatch(fetchConversations(projectId));
   }, [dispatch, projectId]);
 
+  useEffect(() => {
+    if (
+      AiService.enabled &&
+      activeId &&
+      !activeId.startsWith("local-") &&
+      !messagesByConversation[activeId]
+    ) {
+      dispatch(fetchMessages(activeId));
+    }
+  }, [activeId, dispatch, messagesByConversation]);
+
   const createConversation = useCallback(() => {
     if (AiService.enabled) {
       dispatch(createConversationThunk(projectId));
@@ -94,7 +105,9 @@ export const useChat = (projectId) => {
       );
 
       if (AiService.enabled) {
-        dispatch(sendMessageThunk({ conversationId: activeId, content }));
+        dispatch(
+          sendMessageThunk({ conversationId: activeId, content, projectId }),
+        );
       } else {
         dispatch(
           addLocalMessage({
@@ -108,7 +121,7 @@ export const useChat = (projectId) => {
       }
       return true;
     },
-    [dispatch, activeId, isSending],
+    [dispatch, activeId, isSending, projectId],
   );
 
   return {

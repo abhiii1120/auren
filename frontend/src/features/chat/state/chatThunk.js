@@ -46,12 +46,21 @@ export const fetchMessages = createAsyncThunk(
 
 export const sendMessage = createAsyncThunk(
   "chat/sendMessages",
-  async ({ conversationId, content }) => {
-    const { data } = await AiService.sendMMessage(conversationId, content);
-    const messages = data.messages || [data.message || data];
-    return {
-      conversationId,
-      messages: messages.filter(Boolean),
-    };
+  async ({ conversationId, content, projectId }, { rejectWithValue }) => {
+    try {
+      const result = await AiService.sendMessage({
+        conversationId,
+        content,
+        projectId,
+      });
+      return {
+        previousConversationId: conversationId,
+        conversationId: result.conversationId || conversationId,
+        conversationTitle: result.conversationTitle,
+        messages: result.message ? [result.message] : [],
+      };
+    } catch (error) {
+      return rejectWithValue(parseError(error));
+    }
   },
 );

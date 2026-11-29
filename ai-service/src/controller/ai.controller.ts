@@ -38,7 +38,11 @@ export async function handleMessageController(
       throw new AppError(404, "Project not found");
     }
 
-    if (req.body.conversationId) {
+    const hasValidConversationId =
+      req.body.conversationId &&
+      !req.body.conversationId.startsWith("local-");
+
+    if (hasValidConversationId) {
       conversation = await ConversationModel.findOne({
         _id: req.body.conversationId,
       });
@@ -155,6 +159,108 @@ export async function handleMessageController(
       res.end();
       return;
     }
+    next(error);
+  }
+}
+
+export async function getConversationsController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const user = req.user;
+    if (!user) {
+      throw new AppError(401, "Unauthorized");
+    }
+
+    const { projectId } = req.params;
+    const project = await projectModel.findOne({
+      projectId: projectId as any,
+      userId: user.id as any,
+    });
+
+    if (!project) {
+      throw new AppError(404, "Project not found");
+    }
+
+    const conversations = await ConversationModel.find({
+      $or: [
+        { project: project._id },
+        { project: project.projectId as any },
+      ],
+      user: user.id as any,
+    }).sort({ updatedAt: -1 });
+
+    res.status(200).json({ conversations });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function createConversationController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const user = req.user;
+    if (!user) {
+      throw new AppError(401, "Unauthorized");
+    }
+
+    const { projectId } = req.params;
+    const project = await projectModel.findOne({
+      projectId: projectId as any,
+      userId: user.id as any,
+    });
+
+    if (!project) {
+      throw new AppError(404, "Project not found");
+    }
+
+    const title = req.body?.title?.trim() || "New conversation";
+    const conversation = await ConversationModel.create({
+      title,
+      project: project._id,
+      user: user.id as any,
+    });
+
+    res.status(201).json({ conversation });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getMessagesController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const user = req.user;
+    if (!user) {
+      throw new AppError(401, "Unauthorized");
+    }
+
+    const { conversationId } = req.params;
+    const conversation = await ConversationModel.findOne({
+      _id: conversationId as any,
+      user: user.id as any,
+    });
+
+    if (!conversation) {
+      throw new AppError(404, "Conversation not found");
+    }
+
+    const messages = await MessageModel.find({
+      conversationId: conversation.id,
+      author: { $in: ["user", "ai"] },
+      content: { $exists: true, $ne: "" },
+    }).sort({ createdAt: 1 });
+
+    res.status(200).json({ messages });
+  } catch (error) {
     next(error);
   }
 }

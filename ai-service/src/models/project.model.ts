@@ -18,6 +18,8 @@ const projectSchema = new mongoose.Schema(
   },
 );
 
-export type Project = InferSchemaType<typeof projectSchema>;
+export type Project = InferSchemaType<typeof projectSchema> & {
+  _id: mongoose.Types.ObjectId;
+};
 
 export const projectModel = mongoose.model<Project>("Project", projectSchema);
