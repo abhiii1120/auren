@@ -83,7 +83,7 @@ export function CodeEditorPane({
             onChange={(value) => onChange(activeTab.path, value || '')}
             options={{
               automaticLayout: true,
-              fontFamily: 'JetBrains Mono Variable',
+              fontFamily: "'Cascadia Code', 'Consolas', 'Courier New', monospace",
               fontLigatures: true,
               fontSize: 13,
               lineHeight: 21,

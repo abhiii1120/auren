@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Code2, Eye, LoaderCircle, RotateCcw } from 'lucide-react'
+import { ArrowLeft, LoaderCircle, RotateCcw } from 'lucide-react'
 import { Link, useLocation, useParams } from 'react-router'
 import { filesApi } from '@/shared/service/filesService.js'
 import { projectsApi } from '@/shared/service/projectService.js'
 import { Brand } from '@/components/ui/Brand.jsx'
+import { WorkspaceHeader } from '../components/WorkspaceHeader.jsx'
 import { ChatPanel } from '@/features/chat/pages/ChatPanel.jsx'
 import { CodeEditorPane } from '@/components/CodeEditorPane.jsx'
 import { FileExplorer } from '@/components/FileExplorer.jsx'
@@ -33,6 +34,8 @@ export function WorkspacePage() {
   const [activePath, setActivePath] = useState(null)
   const [isSaving, setIsSaving] = useState(false)
   const [mode, setMode] = useState('code')
+  const [showLeftPanel, setShowLeftPanel] = useState(true)
+  const [showRightPanel, setShowRightPanel] = useState(true)
   const runtimeId = project?.runtimeId
 
   useEffect(() => {
@@ -237,57 +240,34 @@ export function WorkspacePage() {
   }
 
   const previewUrl = project.previewUrl || (runtimeId ? `http://${runtimeId}.preview.localhost` : '')
-  const modeControl = (
-    <button
-      className="flex h-9 items-center gap-1.5 rounded-md border border-cyan-400/30 bg-cyan-700 px-2.5 text-[10px] font-extrabold text-white shadow-[0_8px_24px_rgba(0,0,0,0.28)] hover:bg-cyan-600 cursor-pointer"
-      type="button"
-      onClick={() => setMode((current) => (current === 'code' ? 'preview' : 'code'))}
-      title={mode === 'code' ? 'Show preview' : 'Show code'}
-    >
-      {mode === 'code' ? <Eye className="size-3.5" /> : <Code2 className="size-3.5" />}
-      {mode === 'code' ? 'Preview' : 'Code'}
-    </button>
-  )
 
   return (
     <main className="workspace-shell h-svh overflow-hidden bg-[#111116] text-white">
-      <header className="flex h-13 items-center justify-between border-b border-white/8 bg-[#17171d] px-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <Link className="grid size-8 shrink-0 place-items-center rounded text-zinc-500 hover:bg-white/5 hover:text-white" to="/projects" aria-label="Back to projects" title="Back to projects">
-            <ArrowLeft className="size-4" />
-          </Link>
-          <div className="hidden border-r border-white/8 pr-4 sm:block">
-            <Brand compact inverse monochrome />
-          </div>
-          <div className="min-w-0">
-            <h1 className="truncate text-xs font-extrabold text-zinc-200">{project.title}</h1>
-            <p className="mt-0.5 flex items-center gap-1.5 text-[9px] font-bold uppercase text-emerald-500">
-              <span className="size-1.5 rounded-full bg-emerald-400" />
-              Runtime active
-            </p>
-          </div>
-        </div>
-        {fileError && (
-          <button className="flex max-w-64 items-center gap-2 truncate rounded bg-red-500/10 px-2.5 py-1.5 text-[10px] font-semibold text-red-300 cursor-pointer" type="button" onClick={refreshFiles} title={fileError}>
-            <RotateCcw className="size-3 shrink-0" />
-            <span className="truncate">File service unavailable</span>
-          </button>
-        )}
-      </header>
+      <WorkspaceHeader
+        project={project}
+        showLeftPanel={showLeftPanel}
+        onToggleLeftPanel={() => setShowLeftPanel((prev) => !prev)}
+        showRightPanel={showRightPanel}
+        onToggleRightPanel={() => setShowRightPanel((prev) => !prev)}
+        mode={mode}
+        onToggleMode={() => setMode((current) => (current === 'code' ? 'preview' : 'code'))}
+      />
 
-      <div className="workspace-grid h-[calc(100svh-52px)]">
+      <div className={`workspace-grid h-[calc(100svh-35px)] ${!showRightPanel ? '!grid-cols-1' : ''}`}>
         <div className="min-h-0 min-w-0">
           {mode === 'code' ? (
-            <div className="workspace-code-grid h-full">
-              <FileExplorer
-                runtimeId={runtimeId}
-                filePaths={filePaths}
-                activePath={activePath}
-                onOpen={openFile}
-                onRefresh={refreshFiles}
-                onRelocate={relocateOpenPaths}
-                onRemove={removeOpenPaths}
-              />
+            <div className={`workspace-code-grid h-full ${!showLeftPanel ? '!grid-cols-1' : ''}`}>
+              {showLeftPanel && (
+                <FileExplorer
+                  runtimeId={runtimeId}
+                  filePaths={filePaths}
+                  activePath={activePath}
+                  onOpen={openFile}
+                  onRefresh={refreshFiles}
+                  onRelocate={relocateOpenPaths}
+                  onRemove={removeOpenPaths}
+                />
+              )}
               <CodeEditorPane
                 tabs={tabs}
                 activePath={activePath}
@@ -302,7 +282,9 @@ export function WorkspacePage() {
             <PreviewPane previewUrl={previewUrl} />
           )}
         </div>
-        <ChatPanel projectId={projectId} modeControl={modeControl} />
+        {showRightPanel && (
+          <ChatPanel projectId={projectId} />
+        )}
       </div>
     </main>
   )

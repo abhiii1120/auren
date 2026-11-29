@@ -1,6 +1,15 @@
 :root {
   color-scheme: dark;
 
+  /* Workspace Header & Titlebar */
+  --header-bg: #181818;
+  --header-border: #282828;
+  --header-height: 35px;
+
+  /* VS Code / Antigravity IDE Font Stack */
+  --font-ide: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, Roboto, Helvetica, Arial, sans-serif;
+  --font-code: "Cascadia Code", "Consolas", "Courier New", monospace;
+
   /* Typography */
   --primary-heading: #f7f7f8;
   --text-foreground: #f7f7f8c2;
@@ -27,7 +36,7 @@
   --warning: #f59e0b;
   --error: #ef4444;
 
-  font-family: "Manrope Variable", sans-serif;
+  font-family: var(--font-ide);
   color: #18181b;
   font-synthesis: none;
   text-rendering: optimizeLegibility;

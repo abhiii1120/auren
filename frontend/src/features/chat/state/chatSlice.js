@@ -12,7 +12,7 @@ let initialState = {
   conversations: [],
   activeId: null,
   messagesByConversation: {},
-  error: {},
+  error: null,
   isSending: false,
 };
 
@@ -63,10 +63,45 @@ let chatSlice = createSlice({
         }
       })
       .addCase(sendMessage.fulfilled, (state, action) => {
-        const { conversationId, messages } = action.payload;
+        const {
+          previousConversationId,
+          conversationId,
+          conversationTitle,
+          messages,
+        } = action.payload;
         state.isSending = false;
-        state.messagesByConversation[conversationId] ||= [];
-        state.messagesByConversation[conversationId].push(...messages);
+
+        const targetId = conversationId || previousConversationId;
+
+        if (
+          conversationId &&
+          previousConversationId &&
+          previousConversationId !== conversationId
+        ) {
+          const conversation = state.conversations.find(
+            (item) => entityId(item) === previousConversationId,
+          );
+          if (conversation) {
+            conversation._id = conversationId;
+            if (conversationTitle) conversation.title = conversationTitle;
+          }
+          if (state.activeId === previousConversationId) {
+            state.activeId = conversationId;
+          }
+
+          const existingMessages =
+            state.messagesByConversation[previousConversationId] || [];
+          state.messagesByConversation[conversationId] = [
+            ...existingMessages,
+            ...(messages || []),
+          ];
+          delete state.messagesByConversation[previousConversationId];
+        } else if (targetId) {
+          state.messagesByConversation[targetId] ||= [];
+          if (messages?.length) {
+            state.messagesByConversation[targetId].push(...messages);
+          }
+        }
       })
       .addCase(sendMessage.rejected, (state, action) => {
         state.isSending = false;
