@@ -105,7 +105,7 @@ export async function handleMessageController(
           name: message.toolCalls?.[0]?.name || "",
         });
       }),
-      project.id,
+      project.projectId?.toString() || "",
     );
 
     let aiResponseText = "";

@@ -5,7 +5,7 @@ import { mainAgentInstruction } from "./fs.instruction.js";
 import { ChatGoogle } from "@langchain/google";
 
 const model = new ChatGoogle({
-  model: "gemini-4-hydrogen",
+  model: "gemini-3.5-flash-lite",
   apiKey: env.GEMINI_API_KEY,
 });
 
