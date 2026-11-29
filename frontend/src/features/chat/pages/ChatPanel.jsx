@@ -106,6 +106,28 @@ export function ChatPanel({ projectId, project }) {
     (c) => entityId(c) === activeId,
   );
 
+  // Filter messages to only show human-readable conversational messages
+  const displayMessages = messages.filter((item) => {
+    if (item.author !== "user" && item.author !== "ai") return false;
+    const content =
+      typeof item.content === "string"
+        ? item.content
+        : item.content
+          ? JSON.stringify(item.content)
+          : "";
+    const trimmed = content.trim();
+    if (!trimmed) return false;
+    // Suppress raw tool execution dumps, file trees, or package json dumps
+    if (
+      trimmed.startsWith("/AGENTS.md") ||
+      (trimmed.startsWith("{") && trimmed.includes("package.json")) ||
+      (trimmed.startsWith("[") && trimmed.includes("package.json"))
+    ) {
+      return false;
+    }
+    return true;
+  });
+
   return (
     <aside className="relative flex h-full min-h-0 flex-col bg-[#141416] text-zinc-300 select-none border-l border-white/5">
       {/* Top Header */}
@@ -318,7 +340,7 @@ export function ChatPanel({ projectId, project }) {
         ref={scrollRef}
         className="ide-scroll relative flex min-h-0 flex-1 flex-col overflow-y-auto px-4"
       >
-        {messages.length === 0 ? (
+        {displayMessages.length === 0 ? (
           <div className="my-auto flex flex-col items-center justify-center text-center select-none py-12">
             {/* Watermark Arch Icon */}
             <div className="mb-8 opacity-25">
@@ -352,7 +374,7 @@ export function ChatPanel({ projectId, project }) {
               </div>
             )}
 
-            {messages.map((item) => {
+            {displayMessages.map((item) => {
               const isUser = item.author === "user";
               const content =
                 typeof item.content === "string"
