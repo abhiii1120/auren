@@ -50,7 +50,8 @@ export async function handleUserMessage(messages:MessageInConversation[],project
         configurable:{
             podId:projectId
         },
-        streamMode:["messages","values"]
+        streamMode:["messages","values"],
+        timeout:600000
     })
 
     return stream

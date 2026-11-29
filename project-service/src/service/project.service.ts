@@ -57,7 +57,8 @@ export async function launchProject(projectId: string, userId: string) {
   const serviceName = `nextjs-service-${runtimeId}`;
 
   try {
-    
+    await Promise.allSettled([deleteService(serviceName), deletePod(podName)]);
+
     await createPod(podName, project.id);
     await createService(serviceName, podName);
     await recordActivity(runtimeId);

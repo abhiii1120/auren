@@ -30,7 +30,7 @@ function getFileServer(config: ToolRuntime) {
   }
 
   return axios.create({
-    baseURL: `http://nextjs-service-${podId}`,
+    baseURL: `http://nextjs-service-${podId}:8000`,
   });
 }
 
@@ -39,7 +39,7 @@ async function getFilesTree(
   config: ToolRuntime,
 ): Promise<string> {
   const response =
-    await getFileServer(config).get<FileTreeResponse>("/file.tree");
+    await getFileServer(config).get<FileTreeResponse>("/file-tree");
   return response.data.tree;
 }
 

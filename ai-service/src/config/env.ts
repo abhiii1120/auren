@@ -2,6 +2,8 @@ import dotenv from "dotenv";
 
 dotenv.config();
 
+process.env.LANGSMITH_TRACING = process.env.LANGSMITH_TRACING ?? "true"
+
 function requiredEnv(
   name:
     | "MONGODB_URI"

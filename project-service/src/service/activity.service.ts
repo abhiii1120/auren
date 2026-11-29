@@ -100,8 +100,10 @@ async function reap(uniqueId: string) {
   console.log(`[idle-reaper] preview ${uniqueId} is idle, tearing down`);
 
   try {
-    await deleteService(`nextjs-service-${uniqueId}`);
-    await deletePod(`nextjs-pod-${uniqueId}`);
+    await Promise.allSettled([
+      deleteService(`nextjs-service-${uniqueId}`),
+      deletePod(`nextjs-pod-${uniqueId}`),
+    ]);
     await Project.updateOne(
       { runtimeId: uniqueId },
       {
