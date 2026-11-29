@@ -85,63 +85,153 @@ export async function handleMessageController(
       author: "user",
     });
 
-    const messages = await MessageModel.find({
+    // Clean up any orphaned ToolMessages in DB that have no matching AIMessage
+    const allAiMessages = await MessageModel.find({
+      conversationId: conversation.id,
+      author: "ai",
+    }).select("toolCalls");
+
+    const allAiToolCallIds = new Set<string>();
+    for (const msg of allAiMessages) {
+      if (Array.isArray(msg.toolCalls)) {
+        for (const tc of msg.toolCalls) {
+          if (tc.id) allAiToolCallIds.add(tc.id);
+        }
+      }
+    }
+
+    // Delete orphaned tool messages from DB
+    await MessageModel.deleteMany({
+      conversationId: conversation.id,
+      author: "tool",
+      toolCallId: { $nin: Array.from(allAiToolCallIds) },
+    });
+
+    const rawMessages = await MessageModel.find({
       conversationId: conversation.id,
     })
       .sort({ createdAt: -1 })
-      .limit(10)
+      .limit(30)
       .then((msgs) => msgs.reverse());
 
-    const stream = await handleUserMessage(
-      messages.map((message) => {
-        if (message.author === "user") {
-          return new HumanMessage(message.content || "");
+    // Collect all tool call IDs declared by AI messages in this window
+    const windowAiToolCallIds = new Set<string>();
+    for (const msg of rawMessages) {
+      if (msg.author === "ai" && Array.isArray(msg.toolCalls)) {
+        for (const tc of msg.toolCalls) {
+          if (tc.id) windowAiToolCallIds.add(tc.id);
+        }
+      }
+    }
+
+    // Collect all tool messages in this window that match an AI tool call
+    const toolCallIdsWithResponse = new Set<string>();
+    for (const msg of rawMessages) {
+      if (
+        msg.author === "tool" &&
+        msg.toolCallId &&
+        windowAiToolCallIds.has(msg.toolCallId)
+      ) {
+        toolCallIdsWithResponse.add(msg.toolCallId);
+      }
+    }
+
+    const sanitizedMessages: (HumanMessage | AIMessage | ToolMessage)[] = [];
+    const validAiToolCallIds = new Set<string>();
+
+    for (const message of rawMessages) {
+      if (message.author === "user") {
+        sanitizedMessages.push(new HumanMessage(message.content || ""));
+      } else if (message.author === "ai") {
+        // Only keep tool calls that actually have matching ToolMessages
+        const matchedToolCalls = (message.toolCalls || [])
+          .filter((tc: any) => tc.id && toolCallIdsWithResponse.has(tc.id))
+          .map((tc: any) => ({
+            id: tc.id || "",
+            name: tc.name || "",
+            args: tc.arguments || {},
+          }));
+
+        for (const tc of matchedToolCalls) {
+          validAiToolCallIds.add(tc.id);
         }
 
-        if (message.author === "ai") {
-          return new AIMessage({
+        sanitizedMessages.push(
+          new AIMessage({
             content: message.content || "",
-            tool_calls: message.toolCalls?.map((toolcall) => {
-              return {
-                id: toolcall.id || "",
-                name: toolcall.name || "",
-                args: toolcall.arguments || {},
-              };
+            tool_calls: matchedToolCalls,
+          }),
+        );
+      } else if (message.author === "tool") {
+        // Only include ToolMessage if its tool_call_id was declared by a preceding AIMessage
+        if (message.toolCallId && validAiToolCallIds.has(message.toolCallId)) {
+          sanitizedMessages.push(
+            new ToolMessage({
+              content: message.content || "",
+              tool_call_id: message.toolCallId,
+              name: message.toolCalls?.[0]?.name || "tool",
             }),
-          });
+          );
         }
+      }
+    }
 
-        return new ToolMessage({
-          content: message.content || "",
-          tool_call_id: message.toolCallId || "",
-          name: message.toolCalls?.[0]?.name || "",
-        });
-      }),
+    const stream = await handleUserMessage(
+      sanitizedMessages,
       project.projectId?.toString() || "",
     );
 
     for await (const [mode, data] of stream) {
       if (mode === "messages") {
         const [token, metadata] = data;
-        res.write(`data: ${token.text}\n\n`);
+        // Do NOT stream tool execution results, file dumps, or tool call arguments to the client!
+        const isToolNode = metadata?.langgraph_node === "tools";
+        const isToolMsg =
+          token instanceof ToolMessage ||
+          token._getType?.() === "tool" ||
+          Boolean((token as any).tool_call_id);
+        const hasToolCalls =
+          Array.isArray((token as any).tool_call_chunks) &&
+          (token as any).tool_call_chunks.length > 0;
+
+        // ONLY stream AI assistant conversational text to the user
+        if (
+          !isToolNode &&
+          !isToolMsg &&
+          !hasToolCalls &&
+          token.text &&
+          metadata?.langgraph_node === "agent"
+        ) {
+          res.write(`data: ${token.text}\n\n`);
+        }
       } else if (mode === "values") {
         const currentStateMessages = data.messages;
 
         const newMessage = currentStateMessages.at(-1);
 
-        if (newMessage instanceof AIMessageChunk) {
+        if (
+          newMessage instanceof AIMessage ||
+          newMessage instanceof AIMessageChunk
+        ) {
+          const content =
+            typeof newMessage.content === "string"
+              ? newMessage.content
+              : (newMessage as any).text || "";
+
+          const toolCalls =
+            newMessage.tool_calls?.map((toolCall) => {
+              return {
+                id: toolCall.id || "",
+                name: toolCall.name || "",
+                arguments: toolCall.args || {},
+              };
+            }) || [];
+
           await MessageModel.create({
             conversationId: conversation.id,
             author: "ai",
-            content: newMessage.text,
-            toolCalls:
-              newMessage.tool_calls?.map((toolCall) => {
-                return {
-                  id: toolCall.id || "",
-                  name: toolCall.name || "",
-                  arguments: toolCall.args || {},
-                };
-              }) || [],
+            content,
+            toolCalls,
           });
         } else if (newMessage instanceof ToolMessage) {
           await MessageModel.create({
@@ -192,7 +282,27 @@ export async function getConversationsController(
       user: user.id as any,
     }).sort({ updatedAt: -1 });
 
-    res.status(200).json({ conversations });
+    // Filter to conversations that have at least one message, and clean up empty ones
+    const conversationIds = conversations.map((c) => c._id.toString());
+    const existingMessages = await MessageModel.find({
+      conversationId: { $in: conversationIds },
+    }).select("conversationId");
+
+    const validIdSet = new Set(existingMessages.map((m) => m.conversationId));
+
+    const emptyIds = conversations
+      .filter((c) => !validIdSet.has(c._id.toString()))
+      .map((c) => c._id);
+
+    if (emptyIds.length > 0) {
+      await ConversationModel.deleteMany({ _id: { $in: emptyIds } });
+    }
+
+    const validConversations = conversations.filter((c) =>
+      validIdSet.has(c._id.toString()),
+    );
+
+    res.status(200).json({ conversations: validConversations });
   } catch (error) {
     next(error);
   }
@@ -253,11 +363,31 @@ export async function getMessagesController(
       throw new AppError(404, "Conversation not found");
     }
 
-    const messages = await MessageModel.find({
+    const rawDbMessages = await MessageModel.find({
       conversationId: conversation.id,
       author: { $in: ["user", "ai"] },
       content: { $exists: true, $ne: "" },
     }).sort({ createdAt: 1 });
+
+    // Filter out intermediate tool-invocation messages and raw file dumps
+    const messages = rawDbMessages.filter((msg) => {
+      if (msg.author === "user") return true;
+      if (msg.author === "ai") {
+        if (Array.isArray(msg.toolCalls) && msg.toolCalls.length > 0) {
+          return false;
+        }
+        const text = (msg.content || "").trim();
+        if (
+          text.startsWith("/AGENTS.md") ||
+          (text.startsWith("{") && text.includes("package.json")) ||
+          (text.startsWith("[") && text.includes("package.json"))
+        ) {
+          return false;
+        }
+        return true;
+      }
+      return false;
+    });
 
     res.status(200).json({ messages });
   } catch (error) {

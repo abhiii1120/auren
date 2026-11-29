@@ -283,7 +283,7 @@ export function WorkspacePage() {
           )}
         </div>
         {showRightPanel && (
-          <ChatPanel projectId={projectId} />
+          <ChatPanel projectId={projectId} project={project} />
         )}
       </div>
     </main>
