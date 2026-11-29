@@ -47,6 +47,7 @@ export async function handleUserMessage(messages:MessageInConversation[],project
     const stream = mainAgent.stream({
         messages:messages
     },{
+        recursionLimit:100,
         configurable:{
             podId:projectId
         },

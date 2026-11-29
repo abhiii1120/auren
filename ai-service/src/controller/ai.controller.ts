@@ -83,7 +83,10 @@ export async function handleMessageController(
 
     const messages = await MessageModel.find({
       conversationId: conversation.id,
-    });
+    })
+      .sort({ createdAt: -1 })
+      .limit(10)
+      .then((msgs) => msgs.reverse());
 
     const stream = await handleUserMessage(
       messages.map((message) => {
@@ -136,14 +139,13 @@ export async function handleMessageController(
                 };
               }) || [],
           });
-        }
-        else if (newMessage instanceof ToolMessage){
+        } else if (newMessage instanceof ToolMessage) {
           await MessageModel.create({
-            conversationId:conversation.id,
-            author:"tool",
-            content:String(newMessage.content) || "",
-            toolCallId:newMessage.tool_call_id || "",
-          })
+            conversationId: conversation.id,
+            author: "tool",
+            content: String(newMessage.content) || "",
+            toolCallId: newMessage.tool_call_id || "",
+          });
         }
       }
     }

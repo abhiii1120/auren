@@ -12,12 +12,11 @@ const gemini = (name: string) =>
   });
 
 const mainAgent = createAgent({
-  model: gemini("Gemini-3.6-Flash"),
+  model: gemini("gemini-3.8-flash"),
   tools: [...fileTools],
   systemPrompt: mainAgentInstruction,
   middleware: [
     modelFallbackMiddleware(
-      gemini("gemini-3.8-flash"),
       gemini("gemini-3.6-flash"),
       gemini("gemini-3.5-flash-lite"),
     ),
