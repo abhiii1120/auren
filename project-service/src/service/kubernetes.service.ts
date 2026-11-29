@@ -173,7 +173,7 @@ export async function createService(serviceName:string,podName:string){
                     targetPort:8080
                 }
             ],
-            type:'LoadBalancer'
+            type:'ClusterIP'
         }
     }
 
@@ -187,8 +187,17 @@ export async function createService(serviceName:string,podName:string){
 }
 
 /** True when the kubernetes API rejected the request because the object is gone. */
-function isNotFound(error:unknown){
-    return (error as {code?: number}).code === 404
+function isNotFound(error: unknown) {
+  const err = error as {
+    code?: number;
+    statusCode?: number;
+    response?: { statusCode?: number };
+  };
+  return (
+    err.code === 404 ||
+    err.statusCode === 404 ||
+    err.response?.statusCode === 404
+  );
 }
 
 /**

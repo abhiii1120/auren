@@ -5,7 +5,12 @@ import type { Request, Response, NextFunction } from "express";
 import { AppError } from "../middlewares/error.middleware.js";
 import { getConversationTitle } from "../service/ai/ai.service.js";
 import { handleUserMessage } from "../service/ai/ai.service.js";
-import { HumanMessage, AIMessage, ToolMessage } from "langchain";
+import {
+  HumanMessage,
+  AIMessage,
+  ToolMessage,
+  AIMessageChunk,
+} from "langchain";
 
 export async function handleMessageController(
   req: Request,
@@ -108,27 +113,40 @@ export async function handleMessageController(
       project.projectId?.toString() || "",
     );
 
-    let aiResponseText = "";
-
     for await (const [mode, data] of stream) {
       if (mode === "messages") {
         const [token, metadata] = data;
-        const text =
-          token.text ??
-          (typeof token.content === "string" ? token.content : "");
-        aiResponseText += text;
-        res.write(`data: ${text}\n\n`);
+        res.write(`data: ${token.text}\n\n`);
+      } else if (mode === "values") {
+        const currentStateMessages = data.messages;
+
+        const newMessage = currentStateMessages.at(-1);
+
+        if (newMessage instanceof AIMessageChunk) {
+          await MessageModel.create({
+            conversationId: conversation.id,
+            author: "ai",
+            content: newMessage.text,
+            toolCalls:
+              newMessage.tool_calls?.map((toolCall) => {
+                return {
+                  id: toolCall.id || "",
+                  name: toolCall.name || "",
+                  arguments: toolCall.args || {},
+                };
+              }) || [],
+          });
+        }
+        else if (newMessage instanceof ToolMessage){
+          await MessageModel.create({
+            conversationId:conversation.id,
+            author:"tool",
+            content:String(newMessage.content) || "",
+            toolCallId:newMessage.tool_call_id || "",
+          })
+        }
       }
     }
-
-    if (aiResponseText) {
-      await MessageModel.create({
-        conversationId: conversation.id,
-        content: aiResponseText,
-        author: "ai",
-      });
-    }
-
     res.end();
   } catch (error) {
     if (res.headersSent) {
