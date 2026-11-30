@@ -12,7 +12,9 @@ export let useAuth = () => {
   } = useForm();
   let dispatch = useDispatch();
   let navigate = useNavigate();
-  const {isloading,error,user} = useSelector((state) => state.auth);
+  const { isloading, error, user, initialized, isAuthenticated } = useSelector(
+    (state) => state.auth,
+  );
 
   const onLoginSubmit = async (data) => {
     const result = await dispatch(loginThunk(data));
@@ -38,6 +40,8 @@ export let useAuth = () => {
     navigate,
     isloading,
     error,
-    user
+    user,
+    initialized,
+    isAuthenticated,
   };
 };

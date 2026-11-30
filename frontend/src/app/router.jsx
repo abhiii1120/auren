@@ -3,6 +3,7 @@ import {
   Navigate,
   Outlet,
   RouterProvider,
+  useLocation,
 } from "react-router";
 import Login from "../features/auth/pages/Login";
 import Register from "../features/auth/pages/Register";
@@ -15,60 +16,74 @@ import { useEffect } from "react";
 import { bootstrapSession } from "@/features/auth/state/authThunk";
 
 function ProtectedRoute() {
-  const { isloading, user } = useAuth();
+  const { isloading, initialized, user } = useAuth();
+  const location = useLocation();
 
-  if (isloading) return <LoadingScreen label="Restoring your workspace" />;
-  return user ? <Outlet /> : <Navigate to={"/login"} replace />;
+  if (!initialized || isloading) {
+    return <LoadingScreen label="Restoring your workspace" />;
+  }
+
+  return user ? (
+    <Outlet />
+  ) : (
+    <Navigate to="/login" state={{ from: location }} replace />
+  );
 }
 
 function GuestRoute() {
-  const { isloading, user } = useAuth();
+  const { isloading, initialized, user } = useAuth();
+  const location = useLocation();
 
-  if (isloading) return <LoadingScreen label="Checking your session" />;
-  return user ? <Navigate to={"/projects"} replace /> : <Outlet />;
+  if (!initialized || isloading) {
+    return <LoadingScreen label="Checking your session" />;
+  }
+
+  const from = location.state?.from?.pathname || "/projects";
+  return user ? <Navigate to={from} replace /> : <Outlet />;
 }
 
-let AppRoutes = () => {
-  let dispatch = useDispatch();
+const router = createBrowserRouter([
+  {
+    path: "/",
+    element: <GuestRoute />,
+    children: [
+      {
+        index: true,
+        path: "/login",
+        element: <Login />,
+      },
+      {
+        path: "/register",
+        element: <Register />,
+      },
+    ],
+  },
+  {
+    path: "/projects",
+    element: <ProtectedRoute />,
+    children: [
+      {
+        index: true,
+        element: <ProjectsPage />,
+      },
+      {
+        path: ":projectId",
+        element: <WorkspacePage />,
+      },
+    ],
+  },
+  {
+    path: "*",
+    element: <Navigate to="/projects" replace />,
+  },
+]);
+
+const AppRoutes = () => {
+  const dispatch = useDispatch();
 
   useEffect(() => {
     dispatch(bootstrapSession());
-  },[dispatch]);
-  let router = createBrowserRouter([
-    {
-      path: "/",
-      element: <GuestRoute />,
-      children: [
-        {
-          index: true,
-          path: "/login",
-          element: <Login />,
-        },
-        {
-          path: "/register",
-          element: <Register />,
-        },
-      ],
-    },
-    {
-      path: "/projects",
-      element: <ProtectedRoute />,
-      children: [
-        {
-          index: true,
-          element: <ProjectsPage />,
-        },
-        {
-          path: ":projectId",
-          element: <WorkspacePage />,
-        },
-      ],
-    },
-    {
-      path:'*',
-      element: <Navigate to={'/projects'} replace/>
-    }
-  ]);
+  }, [dispatch]);
 
   return <RouterProvider router={router} />;
 };

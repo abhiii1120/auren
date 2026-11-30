@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { useChat, formatTime } from "../hooks/useChat";
 import {
   ArrowRight,
   Bot,
+  Check,
+  Copy,
   Folder,
   ListFilter,
   MoreVertical,
@@ -14,6 +18,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
+import BorderGlow from "@/components/BorderGlow";
 
 function entityId(entity) {
   return entity?._id || entity?.id;
@@ -33,6 +38,47 @@ function formatRelativeTime(date) {
   if (diffDay < 30) return `${diffDay}d`;
   const diffMonth = Math.floor(diffDay / 30);
   return `${diffMonth}mo`;
+}
+
+function CodeBlock({ children, className }) {
+  const [copied, setCopied] = useState(false);
+  const codeText = String(children).replace(/\n$/, "");
+  const match = /language-(\w+)/.exec(className || "");
+  const language = match ? match[1] : "";
+
+  function handleCopy() {
+    navigator.clipboard.writeText(codeText);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
+  return (
+    <div className="my-2 overflow-hidden rounded-lg border border-white/10 bg-[#0e0e11] text-xs">
+      <div className="flex items-center justify-between border-b border-white/5 bg-white/[0.03] px-3 py-1.5 text-[10px] text-zinc-400">
+        <span className="font-mono text-zinc-500">{language || "code"}</span>
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="flex items-center gap-1 text-[10px] text-zinc-400 hover:text-white transition-colors cursor-pointer"
+        >
+          {copied ? (
+            <>
+              <Check className="size-3 text-emerald-400" />
+              <span className="text-emerald-400">Copied</span>
+            </>
+          ) : (
+            <>
+              <Copy className="size-3" />
+              <span>Copy</span>
+            </>
+          )}
+        </button>
+      </div>
+      <pre className="overflow-x-auto p-3 font-mono text-[11px] leading-5 text-zinc-200">
+        <code>{children}</code>
+      </pre>
+    </div>
+  );
 }
 
 export function ChatPanel({ projectId, project }) {
@@ -131,8 +177,8 @@ export function ChatPanel({ projectId, project }) {
   return (
     <aside className="relative flex h-full min-h-0 flex-col bg-[#141416] text-zinc-300 select-none border-l border-white/5">
       {/* Top Header */}
-      <div className="flex h-11 shrink-0 items-center justify-between px-3 text-zinc-400">
-        <div className="flex items-center gap-1.5">
+      <div className="flex h-11 shrink-0 items-center justify-between border-b border-white/5 px-3 text-zinc-400">
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={() => setShowHistory((prev) => !prev)}
@@ -158,8 +204,22 @@ export function ChatPanel({ projectId, project }) {
           </button>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <div className="relative">
+        {/* Center: Active Conversation Title (Fixed in Header) */}
+        <div className="min-w-0 flex-1 px-3 text-center">
+          <button
+            type="button"
+            onClick={() => setShowHistory((prev) => !prev)}
+            className="inline-flex max-w-full items-center justify-center truncate text-xs font-medium text-zinc-300 hover:text-white transition-colors cursor-pointer"
+            title={activeConversation?.title || "New conversation"}
+          >
+            <span className="truncate">
+              {activeConversation?.title || "New conversation"}
+            </span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {/* <div className="relative">
             <button
               type="button"
               onClick={() => setShowMoreMenu((prev) => !prev)}
@@ -198,7 +258,7 @@ export function ChatPanel({ projectId, project }) {
                 </button>
               </div>
             )}
-          </div>
+          </div> */}
 
           <button
             type="button"
@@ -241,12 +301,6 @@ export function ChatPanel({ projectId, project }) {
             <Plus className="size-4 text-zinc-300" />
             <span>New Conversation</span>
           </button>
-
-          {/* Customizations Link */}
-          <div className="mt-2 flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-zinc-400 hover:bg-white/5 hover:text-zinc-200 transition-colors cursor-pointer">
-            <Settings2 className="size-4 text-zinc-400" />
-            <span>Customizations</span>
-          </div>
 
           {/* Section: Conversations Header */}
           <div className="mt-3 flex items-center justify-between px-2 pt-2 pb-1.5 text-zinc-400">
@@ -366,14 +420,6 @@ export function ChatPanel({ projectId, project }) {
           </div>
         ) : (
           <div className="space-y-4 py-4">
-            {activeConversation?.title && activeConversation.title !== "New conversation" && (
-              <div className="pb-2 text-center">
-                <span className="text-[11px] font-medium text-zinc-600 uppercase tracking-wider">
-                  {activeConversation.title}
-                </span>
-              </div>
-            )}
-
             {displayMessages.map((item) => {
               const isUser = item.author === "user";
               const content =
@@ -390,30 +436,100 @@ export function ChatPanel({ projectId, project }) {
                   key={entityId(item)}
                   className={`flex gap-2.5 ${isUser ? "flex-row-reverse" : ""}`}
                 >
-                  <span
-                    className={`grid size-7 shrink-0 place-items-center rounded-full text-xs ${
-                      isUser
-                        ? "bg-zinc-800 text-zinc-300"
-                        : "bg-cyan-500/10 text-cyan-400"
-                    }`}
-                  >
-                    {isUser ? (
-                      <UserRound className="size-3.5" />
-                    ) : (
-                      <Bot className="size-3.5" />
-                    )}
-                  </span>
                   <div
-                    className={`max-w-[85%] ${isUser ? "text-right" : "text-left"}`}
+                    className={` ${isUser ? "text-right max-w-[85%]" : "text-left"}`}
                   >
                     <div
-                      className={`inline-block rounded-xl px-3.5 py-2.5 text-xs leading-5 font-normal ${
+                      className={`inline-block rounded-xl px-2 py-1.5 text-[11px] leading-5 font-normal ${
                         isUser
                           ? "bg-zinc-800 text-zinc-100 text-left"
-                          : "border border-white/6 bg-[#1a1a1f] text-zinc-200"
+                          : " text-zinc-200 text-left"
                       }`}
                     >
-                      <p className="whitespace-pre-wrap">{content}</p>
+                      {isUser ? (
+                        <p className="whitespace-pre-wrap">{content}</p>
+                      ) : (
+                        <div className="space-y-2 text-[11px] leading-relaxed text-zinc-200">
+                          <ReactMarkdown
+                            remarkPlugins={[remarkGfm]}
+                            components={{
+                              p: ({ children }) => (
+                                <p className="mb-2 last:mb-0 leading-relaxed text-zinc-200">
+                                  {children}
+                                </p>
+                              ),
+                              ul: ({ children }) => (
+                                <ul className="mb-2 list-disc pl-4 space-y-1 text-zinc-300">
+                                  {children}
+                                </ul>
+                              ),
+                              ol: ({ children }) => (
+                                <ol className="mb-2 list-decimal pl-4 space-y-1 text-zinc-300">
+                                  {children}
+                                </ol>
+                              ),
+                              li: ({ children }) => (
+                                <li className="leading-relaxed">{children}</li>
+                              ),
+                              strong: ({ children }) => (
+                                <strong className="font-semibold text-white">
+                                  {children}
+                                </strong>
+                              ),
+                              em: ({ children }) => (
+                                <em className="italic text-zinc-300">
+                                  {children}
+                                </em>
+                              ),
+                              code: ({ inline, className, children, ...props }) => {
+                                const isMultiline = String(children).includes("\n");
+                                if (!isMultiline && !className) {
+                                  return (
+                                    <code
+                                      className="rounded bg-black/40 px-1 py-0.5 font-mono text-[11px] text-cyan-300 border border-white/5"
+                                      {...props}
+                                    >
+                                      {children}
+                                    </code>
+                                  );
+                                }
+                                return (
+                                  <CodeBlock className={className}>
+                                    {children}
+                                  </CodeBlock>
+                                );
+                              },
+                              a: ({ href, children }) => (
+                                <a
+                                  href={href}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-cyan-400 underline hover:text-cyan-300"
+                                >
+                                  {children}
+                                </a>
+                              ),
+                              h1: ({ children }) => (
+                                <h1 className="text-sm font-bold text-white mb-1.5 mt-2 first:mt-0">
+                                  {children}
+                                </h1>
+                              ),
+                              h2: ({ children }) => (
+                                <h2 className="text-xs font-bold text-white mb-1 mt-2 first:mt-0">
+                                  {children}
+                                </h2>
+                              ),
+                              h3: ({ children }) => (
+                                <h3 className="text-xs font-semibold text-white mb-1 mt-1.5 first:mt-0">
+                                  {children}
+                                </h3>
+                              ),
+                            }}
+                          >
+                            {content}
+                          </ReactMarkdown>
+                        </div>
+                      )}
                     </div>
                     <time className="mt-1 block text-[9px] font-medium text-zinc-600">
                       {formatTime(item.createdAt)}
@@ -443,10 +559,19 @@ export function ChatPanel({ projectId, project }) {
           </p>
         )}
 
-        <div className="rounded-2xl border border-white/[0.08] bg-[#1a1a1e] p-2 shadow-2xl">
+        <BorderGlow edgeSensitivity={30}
+  glowColor="40 80 80"
+  backgroundColor="#120F17"
+  borderRadius={15}
+  glowRadius={40}
+  glowIntensity={1}
+  coneSpread={25}
+  animated
+  colors={['#c084fc', '#f472b6', '#38bdf8']}
+  >
           <form
             onSubmit={handleSubmit}
-            className="rounded-xl border border-white/[0.04] bg-[#121215] p-2 focus-within:border-white/10 transition-colors"
+            className="rounded-xl p-2"
           >
             <textarea
               ref={textareaRef}
@@ -489,7 +614,7 @@ export function ChatPanel({ projectId, project }) {
               </button>
             </div>
           </form>
-        </div>
+        </BorderGlow>
       </div>
     </aside>
   );
