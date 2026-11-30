@@ -87,28 +87,7 @@ export async function handleMessageController(
       author: "user",
     });
 
-    // Clean up any orphaned ToolMessages in DB that have no matching AIMessage
-    const allAiMessages = await MessageModel.find({
-      conversationId: conversation.id,
-      author: "ai",
-    }).select("toolCalls");
-
-    const allAiToolCallIds = new Set<string>();
-    for (const msg of allAiMessages) {
-      if (Array.isArray(msg.toolCalls)) {
-        for (const tc of msg.toolCalls) {
-          if (tc.id) allAiToolCallIds.add(tc.id);
-        }
-      }
-    }
-
-    // Delete orphaned tool messages from DB
-    await MessageModel.deleteMany({
-      conversationId: conversation.id,
-      author: "tool",
-      toolCallId: { $nin: Array.from(allAiToolCallIds) },
-    });
-
+    // Fetch recent messages
     const rawMessages = await MessageModel.find({
       conversationId: conversation.id,
     })
@@ -116,66 +95,86 @@ export async function handleMessageController(
       .limit(30)
       .then((msgs) => msgs.reverse());
 
-    // Collect all tool call IDs declared by AI messages in this window
-    const windowAiToolCallIds = new Set<string>();
+    // Build map of toolCallId -> toolName from all AI messages in the window
+    const toolCallIdToName = new Map<string, string>();
     for (const msg of rawMessages) {
       if (msg.author === "ai" && Array.isArray(msg.toolCalls)) {
         for (const tc of msg.toolCalls) {
-          if (tc.id) windowAiToolCallIds.add(tc.id);
+          if (tc.id && tc.name) {
+            toolCallIdToName.set(tc.id, tc.name);
+          }
         }
       }
     }
 
-    // Collect all tool messages in this window that match an AI tool call
-    const toolCallIdsWithResponse = new Set<string>();
+    // Map tool responses in this window by toolCallId
+    const toolResponseMap = new Map<string, any>();
     for (const msg of rawMessages) {
-      if (
-        msg.author === "tool" &&
-        msg.toolCallId &&
-        windowAiToolCallIds.has(msg.toolCallId)
-      ) {
-        toolCallIdsWithResponse.add(msg.toolCallId);
+      if (msg.author === "tool" && msg.toolCallId) {
+        toolResponseMap.set(msg.toolCallId, msg);
       }
     }
 
     const sanitizedMessages: (HumanMessage | AIMessage | ToolMessage)[] = [];
-    const validAiToolCallIds = new Set<string>();
 
     for (const message of rawMessages) {
       if (message.author === "user") {
         sanitizedMessages.push(new HumanMessage(message.content || ""));
       } else if (message.author === "ai") {
-        // Only keep tool calls that actually have matching ToolMessages
-        const matchedToolCalls = (message.toolCalls || [])
-          .filter((tc: any) => tc.id && toolCallIdsWithResponse.has(tc.id))
-          .map((tc: any) => ({
-            id: tc.id || "",
-            name: tc.name || "",
-            args: tc.arguments || {},
-          }));
-
-        for (const tc of matchedToolCalls) {
-          validAiToolCallIds.add(tc.id);
-        }
-
-        sanitizedMessages.push(
-          new AIMessage({
-            content: message.content || "",
-            tool_calls: matchedToolCalls,
-          }),
-        );
-      } else if (message.author === "tool") {
-        // Only include ToolMessage if its tool_call_id was declared by a preceding AIMessage
-        if (message.toolCallId && validAiToolCallIds.has(message.toolCallId)) {
-          sanitizedMessages.push(
-            new ToolMessage({
-              content: message.content || "",
-              tool_call_id: message.toolCallId,
-              name: message.toolCalls?.[0]?.name || "tool",
-            }),
+        const tcList = message.toolCalls || [];
+        if (tcList.length > 0) {
+          // In Gemini API, every tool call in an AIMessage MUST have its matching ToolMessage immediately following it.
+          const hasAllResponses = tcList.every(
+            (tc: any) => tc.id && toolResponseMap.has(tc.id),
           );
+
+          if (hasAllResponses) {
+            sanitizedMessages.push(
+              new AIMessage({
+                content: message.content || "",
+                tool_calls: tcList.map((tc: any) => ({
+                  id: tc.id || "",
+                  name: tc.name || "",
+                  args: tc.arguments || {},
+                })),
+              }),
+            );
+
+            for (const tc of tcList) {
+              const tcId = String(tc.id || "");
+              const resp = toolResponseMap.get(tcId);
+              sanitizedMessages.push(
+                new ToolMessage({
+                  content: resp?.content || "",
+                  tool_call_id: tcId,
+                  name: String(tc.name || toolCallIdToName.get(tcId) || "tool"),
+                }),
+              );
+            }
+          } else if (message.content) {
+            // Drop unfulfilled tool calls; keep text content
+            sanitizedMessages.push(new AIMessage(message.content));
+          }
+        } else if (message.content) {
+          sanitizedMessages.push(new AIMessage(message.content));
         }
       }
+      // Note: "tool" messages are emitted right after their declaring "ai" message above,
+      // avoiding any orphaned, misordered, or sliced tool responses.
+    }
+
+    // Google Gemini API strictly requires the conversation to start with a user message.
+    // Discard any leading non-human messages that may result from slicing.
+    while (
+      sanitizedMessages.length > 0 &&
+      !(sanitizedMessages[0] instanceof HumanMessage)
+    ) {
+      sanitizedMessages.shift();
+    }
+
+    // If all historical messages were dropped, ensure the current user message is present.
+    if (sanitizedMessages.length === 0) {
+      sanitizedMessages.push(new HumanMessage(req.body.content));
     }
 
     const stream = await handleUserMessage(
@@ -235,6 +234,7 @@ export async function handleMessageController(
             author: "tool",
             content: String(newMessage.content) || "",
             toolCallId: newMessage.tool_call_id || "",
+            toolCalls: newMessage.name ? [{ name: newMessage.name }] : [],
           });
         }
       }

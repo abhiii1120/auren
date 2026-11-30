@@ -28,17 +28,19 @@ import { useDispatch } from "react-redux";
 import { projectsApi } from "@/shared/service/projectService.js";
 import { useAuth } from "@/features/auth/hooks/useAuth.js";
 import { logout } from "@/features/auth/state/authThunk.js";
+import { reset as resetChat } from "@/features/chat/state/chatSlice.js";
+import { ArchLogo } from "@/components/ui/Brand.jsx";
 
 function entityId(entity) {
   return entity?._id || entity?.id;
 }
 
 const PLACEHOLDER_PROMPTS = [
-  "Ask Lovable to create a blog about...",
-  "Ask Lovable to build a portfolio...",
-  "Ask Lovable to create a dashboard...",
-  "Ask Lovable to design an e-commerce store...",
-  "Ask Lovable to build a SaaS landing page...",
+  "Ask Auren to create a blog about...",
+  "Ask Auren to build a portfolio...",
+  "Ask Auren to create a dashboard...",
+  "Ask Auren to design an e-commerce store...",
+  "Ask Auren to build a SaaS landing page...",
 ];
 
 function useTypewriter(
@@ -68,7 +70,7 @@ function useTypewriter(
         }, pauseDuration);
       }
     } else {
-      const commonPrefix = "Ask Lovable to ";
+      const commonPrefix = "Ask Auren to ";
       const stopIndex = currentPhrase.startsWith(commonPrefix)
         ? commonPrefix.length
         : 0;
@@ -174,6 +176,7 @@ export function ProjectsPage() {
       const newProject = await projectsApi.create(title);
 
       if (newProject) {
+        dispatch(resetChat(entityId(newProject)));
         navigate(`/projects/${entityId(newProject)}`, {
           state: {
             project: newProject,
@@ -203,36 +206,34 @@ export function ProjectsPage() {
   );
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#08080b] font-sans text-white select-none">
+    <div className="flex h-screen w-screen overflow-hidden bg-projects-bg-primary font-sans text-white select-none">
       {/* 1. Left Sidebar */}
-      <aside className="flex h-full w-64 shrink-0 flex-col border-r border-white/[0.06] bg-[#0a0a0f] p-3">
+      <aside className="flex h-full w-64 shrink-0 flex-col border-r border-white/[0.06] bg-projects-sidebar p-3">
         {/* Top Header / Workspace Selector */}
         <div className="relative mb-2">
-          {/* Lovable Heart Logo */}
+          {/* Project Arch Logo */}
           <div className="mb-4 flex items-center px-1">
-            <div className="flex size-7 items-center justify-center rounded-lg bg-gradient-to-tr from-[#ec4899] via-[#c026d3] to-[#3b82f6] shadow-[0_0_12px_rgba(236,72,153,0.4)]">
-              <span className="text-sm font-bold text-white">♥</span>
-            </div>
+            <ArchLogo className="size-6 text-white transition-opacity hover:opacity-100 opacity-90" />
           </div>
 
           {/* User Workspace Button */}
           <button
             type="button"
             onClick={() => setShowUserMenu((prev) => !prev)}
-            className="flex w-full items-center gap-2.5 rounded-xl border border-white/5 bg-white/[0.03] px-2.5 py-2 text-left text-xs transition-colors hover:bg-white/[0.06] cursor-pointer"
+            className="flex w-full items-center gap-2.5 rounded-lg border border-white/10 bg-[#14141a] px-2.5 py-1.5 text-left text-xs transition-all hover:bg-[#1b1b22] hover:border-white/15 cursor-pointer shadow-sm"
           >
-            <span className="grid size-6 place-items-center rounded bg-blue-600 text-[11px] font-bold text-white shrink-0">
+            <span className="grid size-5.5 place-items-center rounded border border-white/10 bg-white/[0.08] text-[11px] font-semibold text-zinc-200 shrink-0">
               {userInitial}
             </span>
-            <span className="min-w-0 flex-1 truncate font-medium text-zinc-200">
-              {firstName}&apos;s Lovable
+            <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-zinc-200">
+              {firstName}&apos;s Auren
             </span>
             <ChevronDown className="size-3.5 text-zinc-400 shrink-0" />
           </button>
 
           {/* User Dropdown Menu */}
           {showUserMenu && (
-            <div className="absolute top-full left-0 z-50 mt-1.5 w-full rounded-xl border border-white/10 bg-[#14141c] p-1.5 shadow-2xl backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150">
+            <div className="absolute top-full left-0 z-50 mt-1.5 w-full rounded-xl border border-white/10 bg-projects-popover p-1.5 shadow-2xl backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150">
               <div className="border-b border-white/5 px-2.5 py-2">
                 <p className="truncate text-xs font-semibold text-white">
                   {user?.name || user?.username}
@@ -355,7 +356,7 @@ export function ProjectsPage() {
       </aside>
 
       {/* 2. Main Ambient Canvas (Center) */}
-      <main className="relative flex flex-1 flex-col justify-between overflow-hidden bg-[#07070a] p-6 select-text">
+      <main className="relative flex flex-1 flex-col justify-between overflow-hidden bg-projects-canvas p-6 select-text">
         {/* Atmospheric Glow Mesh Backdrop (Exactly like Lovable Screenshot) */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
           {/* Deep top subtle gradient */}
@@ -376,7 +377,7 @@ export function ProjectsPage() {
           </h1>
 
           {/* Central Chat Input Box */}
-          <div className="w-full rounded-2xl border border-white/10 bg-[#16161f]/85 p-4 shadow-[0_20px_60px_rgba(0,0,0,0.6)] backdrop-blur-2xl transition-all focus-within:border-white/20 focus-within:shadow-[0_0_50px_rgba(59,130,246,0.12)]">
+          <div className="w-full rounded-2xl border border-white/10 bg-projects-card/85 p-4 shadow-[0_20px_60px_rgba(0,0,0,0.6)] backdrop-blur-2xl transition-all focus-within:border-white/20 focus-within:shadow-[0_0_50px_rgba(59,130,246,0.12)]">
             <textarea
               ref={textareaRef}
               rows={2}

@@ -1,43 +1,156 @@
 :root {
   color-scheme: dark;
 
-  /* Workspace Header & Titlebar */
-  --header-bg: #181818;
-  --header-border: #282828;
-  --header-height: 35px;
+  /* ==========================================================================
+     1. Layout & Sizing Tokens
+     ========================================================================== */
+  /** Height of the primary workspace top titlebar & menu bar */
+  --ide-header-height: 35px;
+  /** Height of the Monaco editor tab bar */
+  --ide-tab-height: 36px;
+  /** Standard row height for file tree nodes in React Arborist */
+  --ide-row-height: 23px;
 
-  /* VS Code / Antigravity IDE Font Stack */
+  /* ==========================================================================
+     2. Typography & Font Families
+     ========================================================================== */
+  /** Primary IDE UI font stack (VS Code / system modern sans) */
   --font-ide: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, Roboto, Helvetica, Arial, sans-serif;
+  /** Monospace font stack for code editor, terminals, and file extensions */
   --font-code: "Cascadia Code", "Consolas", "Courier New", monospace;
 
-  /* Typography */
+  /* ==========================================================================
+     3. IDE Workspace Surface & Background Colors
+     ========================================================================== */
+  /** Main workspace shell and code editor background */
+  --ide-shell-bg: #1f1f1f;
+  /** Container provisioning and pod startup screen background */
+  --ide-startup-bg: #0d0d11;
+  /** Primary titlebar / window header background */
+  --ide-header-bg: #141416;
+  /** Explorer file-tree sidebar background */
+  --ide-sidebar-bg: #141416;
+  /** Editor tab bar strip background */
+  --ide-tabbar-bg: #0c0c10;
+  /** Focused / active editor tab background */
+  --ide-tab-active-bg: #16161e;
+  /** VS Code context menus, popovers, and root action dropdowns */
+  --ide-menu-bg: #1e1e1e;
+  /** File search and filter input background */
+  --ide-input-bg: #111116;
+  /** In-browser website preview titlebar */
+  --ide-preview-header-bg: #202028;
+  /** Right-hand side AI agent chat drawer background */
+  --ide-chat-bg: #141416;
+  /** Active inline tree node selection */
+  --ide-item-active-bg: #252530;
+  /** VS Code inline rename & duplicate collision error banner */
+  --ide-error-banner-bg: #401212;
+
+  /* ==========================================================================
+     4. IDE Borders & Dividers
+     ========================================================================== */
+  /** Titlebar bottom edge divider */
+  --ide-header-border: #282828;
+  /** Subtle 8% white divider for panes and sidebars */
+  --ide-border-subtle: rgba(255, 255, 255, 0.08);
+  /** Hairline 6% white separator for editor tabs and file rows */
+  --ide-border-hairline: rgba(255, 255, 255, 0.06);
+  /** VS Code context menu & dropdown border */
+  --ide-menu-border: #3c3c3c;
+  /** VS Code active focus ring & inline rename input outline */
+  --ide-accent-blue: #007fd4;
+
+  /* ==========================================================================
+     5. IDE Interactive States (Hover, Active, Selection)
+     ========================================================================== */
+  /** Context menu row hover background */
+  --ide-menu-hover-bg: #04395e;
+  /** File tree node hover highlight */
+  --ide-row-hover-bg: #04395e;
+  /** File tree node selected / active highlight */
+  --ide-row-selected-bg: #094771;
+  /** Input text selection highlight */
+  --ide-selection-bg: #04395e;
+
+  /* ==========================================================================
+     6. IDE Foreground & Text Colors
+     ========================================================================== */
+  /** Primary UI text color for menus, active labels, and tabs */
+  --ide-text-primary: #cccccc;
+  /** Secondary subtitle and explorer heading text */
+  --ide-text-secondary: #a1a1aa;
+  /** Muted shortcut badges, inactive icons, and descriptions */
+  --ide-text-muted: #858585;
+  /** Prominent section titles and dialog headers */
+  --ide-text-title: #d4d4d8;
+
+  /* ==========================================================================
+     7. Technology & File Extension Brand Badges
+     ========================================================================== */
+  /** Docker blue brand icon */
+  --tech-docker: #2496ed;
+  /** TypeScript blue badge */
+  --tech-typescript: #3178c6;
+  /** JavaScript yellow badge */
+  --tech-javascript: #facc15;
+  /** React cyan badge */
+  --tech-react: #00d8ff;
+  /** Next.js sky badge */
+  --tech-nextjs: #29b6f6;
+  /** NPM emerald badge */
+  --tech-npm: #34d399;
+
+  /* ==========================================================================
+     8. Projects Dashboard Palette
+     ========================================================================== */
+  /** Projects dashboard root background */
+  --projects-bg-primary: #08080b;
+  /** Projects dashboard sidebar background */
+  --projects-sidebar-bg: #0a0a0f;
+  /** Projects dashboard main canvas background */
+  --projects-canvas-bg: #07070a;
+  /** Projects glass card surface */
+  --projects-card-bg: #16161f;
+  /** Projects popover dropdown background */
+  --projects-popover-bg: #14141c;
+  /** Projects brand gradient pink */
+  --projects-gradient-pink: #ec4899;
+  /** Projects brand gradient purple */
+  --projects-gradient-purple: #c026d3;
+  /** Projects brand gradient blue */
+  --projects-gradient-blue: #3b82f6;
+
+  /* ==========================================================================
+     9. Elevation & Box Shadows
+     ========================================================================== */
+  /** Floating VS Code context menu drop shadow */
+  --ide-menu-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+
+  /* ==========================================================================
+     10. Legacy / Shared Design Tokens
+     ========================================================================== */
   --primary-heading: #f7f7f8;
   --text-foreground: #f7f7f8c2;
   --text-subtle: #f7f7f89e;
   --text-placeholder: #f7f7f857;
   --text-inverted: #111216;
 
-
-  /* Backgrounds */
   --background-primary: #0b0d10;
   --background-secondary: #ffffffeb;
   --background-tertiary: #191d24;
 
-  /* Borders */
   --border-primary: #ffffff29;
   --border-secondary: #ffffff0d;
 
-  /* Accent */
   --accent-primary: #6366f1;
   --accent-hover: #818cf8;
 
-  /* Status */
   --success: #22c55e;
   --warning: #f59e0b;
   --error: #ef4444;
 
   font-family: var(--font-ide);
-  color: #18181b;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;

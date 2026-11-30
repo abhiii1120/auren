@@ -113,7 +113,7 @@ const Register = () => {
         >
           Already have an account?
           <span
-            onClick={() => navigate("/")}
+            onClick={() => navigate("/login")}
             className="hover:text-heading hover:underline cursor-pointer"
           >
             Login

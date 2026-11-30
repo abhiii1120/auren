@@ -4,6 +4,7 @@ import { Link, useLocation, useParams } from 'react-router'
 import { filesApi } from '@/shared/service/filesService.js'
 import { projectsApi } from '@/shared/service/projectService.js'
 import { Brand } from '@/components/ui/Brand.jsx'
+import { LoadingScreen } from '@/components/LoadingScreen.jsx'
 import { WorkspaceHeader } from '../components/WorkspaceHeader.jsx'
 import { ChatPanel } from '@/features/chat/pages/ChatPanel.jsx'
 import { CodeEditorPane } from '@/components/CodeEditorPane.jsx'
@@ -223,27 +224,16 @@ export function WorkspacePage() {
 
   if (isStarting) {
     return (
-      <main className="grid min-h-svh place-items-center bg-[#0d0d11] text-white">
-        <div className="flex flex-col items-center justify-center p-8 max-w-sm text-center">
-          <LoaderCircle className="mb-5 size-8 animate-spin text-cyan-400" />
-          <h2 className="text-base font-bold text-zinc-100">
-            Starting {project?.title || 'workspace'}...
-          </h2>
-          <p className="mt-2 text-xs font-medium text-zinc-400">
-            Waiting for project container & file server to become ready
-          </p>
-          <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-[11px] text-zinc-400 backdrop-blur-md">
-            <span className="size-2 rounded-full bg-cyan-400 animate-pulse" />
-            <span>Provisioning pod (~15-30s)</span>
-          </div>
-        </div>
-      </main>
+      <LoadingScreen
+        label={`Starting ${project?.title || 'workspace'}...`}
+        sublabel="Waiting for project container & file server to become ready (~15-30s)"
+      />
     )
   }
 
   if (startupError || !project) {
     return (
-      <main className="grid min-h-svh place-items-center bg-[#111116] px-5 text-center text-white">
+      <main className="grid min-h-svh place-items-center bg-ide-shell px-5 text-center text-white">
         <div>
           <p className="text-lg font-extrabold">Workspace unavailable</p>
           <p className="mt-2 text-sm font-medium text-zinc-500">{startupError || 'Project not found.'}</p>
@@ -262,8 +252,28 @@ export function WorkspacePage() {
 
   const previewUrl = project.previewUrl || (runtimeId ? `http://${runtimeId}.preview.localhost` : '')
 
+  async function handleFilesChanged() {
+    await refreshFiles()
+    if (activePath && runtimeId) {
+      try {
+        const files = await filesApi.read(runtimeId, [activePath])
+        if (files && files[activePath] !== undefined) {
+          setTabs((current) =>
+            current.map((tab) =>
+              tab.path === activePath
+                ? { ...tab, content: files[activePath], isDirty: false }
+                : tab,
+            ),
+          )
+        }
+      } catch {
+        // Tab file might have been moved or deleted
+      }
+    }
+  }
+
   return (
-    <main className="workspace-shell h-svh overflow-hidden bg-[#111116] text-white">
+    <main className="workspace-shell h-svh overflow-hidden bg-ide-shell text-white">
       <WorkspaceHeader
         project={project}
         showLeftPanel={showLeftPanel}
@@ -274,7 +284,7 @@ export function WorkspacePage() {
         onToggleMode={() => setMode((current) => (current === 'code' ? 'preview' : 'code'))}
       />
 
-      <div className={`workspace-grid h-[calc(100svh-35px)] ${!showRightPanel ? '!grid-cols-1' : ''}`}>
+      <div className={`workspace-grid h-[calc(100svh-var(--ide-header-height))] ${!showRightPanel ? '!grid-cols-1' : ''}`}>
         <div className="min-h-0 min-w-0">
           {mode === 'code' ? (
             <div className={`workspace-code-grid h-full ${!showLeftPanel ? '!grid-cols-1' : ''}`}>
@@ -287,7 +297,7 @@ export function WorkspacePage() {
                   onRefresh={refreshFiles}
                   onRelocate={relocateOpenPaths}
                   onRemove={removeOpenPaths}
-                  projectName={project?.title || "loveable"}
+                  projectName={project?.title || "Auren"}
                 />
               )}
               <CodeEditorPane
@@ -309,6 +319,7 @@ export function WorkspacePage() {
             projectId={projectId}
             project={project}
             initialPrompt={location.state?.initialPrompt}
+            onFilesChanged={handleFilesChanged}
           />
         )}
       </div>

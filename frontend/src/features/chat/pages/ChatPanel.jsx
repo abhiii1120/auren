@@ -54,7 +54,7 @@ function CodeBlock({ children, className }) {
   }
 
   return (
-    <div className="my-2 overflow-hidden rounded-lg border border-white/10 bg-[#0e0e11] text-xs">
+    <div className="my-2 overflow-hidden rounded-lg border border-white/10 bg-ide-tabbar text-xs">
       <div className="flex items-center justify-between border-b border-white/5 bg-white/[0.03] px-3 py-1.5 text-[10px] text-zinc-400">
         <span className="font-mono text-zinc-500">{language || "code"}</span>
         <button
@@ -82,10 +82,11 @@ function CodeBlock({ children, className }) {
   );
 }
 
-export function ChatPanel({ projectId, project, initialPrompt }) {
+export function ChatPanel({ projectId, project, initialPrompt, onFilesChanged }) {
   const scrollRef = useRef(null);
   const textareaRef = useRef(null);
   const initialSentRef = useRef(false);
+  const wasSendingRef = useRef(false);
   const [draft, setDraft] = useState("");
   const [showHistory, setShowHistory] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
@@ -97,7 +98,7 @@ export function ChatPanel({ projectId, project, initialPrompt }) {
     ? authUser.name.trim().split(" ")[0]
     : authUser?.username || "there";
 
-  const projectName = project?.title || project?.name || "loveable";
+  const projectName = project?.title || project?.name || "Auren";
 
   const {
     activeId,
@@ -108,15 +109,32 @@ export function ChatPanel({ projectId, project, initialPrompt }) {
     messages,
     selectConversation,
     sendMessage,
-  } = useChat(projectId);
+  } = useChat(projectId, { onAiComplete: onFilesChanged });
+
+  useEffect(() => {
+    if (wasSendingRef.current && !isSending) {
+      onFilesChanged?.();
+    }
+    wasSendingRef.current = isSending;
+  }, [isSending, onFilesChanged]);
 
   // Auto-send initial prompt from project creation page if present
   useEffect(() => {
-    if (initialPrompt && !initialSentRef.current && activeId && !isSending) {
+    const isProjectActive =
+      activeId &&
+      (activeId.startsWith(`local-${projectId}`) ||
+        conversations.some((c) => entityId(c) === activeId));
+
+    if (
+      initialPrompt &&
+      !initialSentRef.current &&
+      isProjectActive &&
+      !isSending
+    ) {
       initialSentRef.current = true;
       sendMessage(initialPrompt);
     }
-  }, [initialPrompt, activeId, isSending, sendMessage]);
+  }, [initialPrompt, activeId, isSending, sendMessage, projectId, conversations]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({
@@ -190,7 +208,7 @@ export function ChatPanel({ projectId, project, initialPrompt }) {
   const isThinking = isSending && !hasStreamingText;
 
   return (
-    <aside className="relative flex h-full min-h-0 flex-col bg-[#141416] text-zinc-300 select-none border-l border-white/5">
+    <aside className="relative flex h-full min-h-0 flex-col bg-ide-chat text-zinc-300 select-none border-l border-white/5">
       {/* Top Header */}
       <div className="flex h-11 shrink-0 items-center justify-between border-b border-white/5 px-3 text-zinc-400">
         <div className="flex items-center gap-1.5 shrink-0">
@@ -291,7 +309,7 @@ export function ChatPanel({ projectId, project, initialPrompt }) {
 
       {/* History Sidebar Panel Drawer (Matching Screenshot) */}
       {showHistory && (
-        <div className="absolute inset-0 z-40 flex flex-col bg-[#141416] p-3 border-r border-white/8 shadow-2xl animate-in fade-in duration-150">
+        <div className="absolute inset-0 z-40 flex flex-col bg-ide-chat p-3 border-r border-white/8 shadow-2xl animate-in fade-in duration-150">
           {/* Close button */}
           <div className="flex items-center pb-2">
             <button
@@ -311,7 +329,7 @@ export function ChatPanel({ projectId, project, initialPrompt }) {
               createConversation();
               setShowHistory(false);
             }}
-            className="flex w-full items-center gap-2.5 rounded-xl border border-white/10 bg-[#1c1c22] px-3.5 py-2.5 text-left text-xs font-medium text-zinc-200 hover:bg-[#24242c] hover:border-white/20 transition-all cursor-pointer shadow-sm"
+            className="flex w-full items-center gap-2.5 rounded-xl border border-white/10 bg-ide-menu px-3.5 py-2.5 text-left text-xs font-medium text-zinc-200 hover:bg-[#24242c] hover:border-white/20 transition-all cursor-pointer shadow-sm"
           >
             <Plus className="size-4 text-zinc-300" />
             <span>New Conversation</span>
@@ -351,7 +369,7 @@ export function ChatPanel({ projectId, project, initialPrompt }) {
                 value={historySearch}
                 onChange={(e) => setHistorySearch(e.target.value)}
                 placeholder="Search conversations..."
-                className="w-full rounded-lg border border-white/10 bg-[#1a1a20] py-1.5 pr-3 pl-8 text-xs text-zinc-200 placeholder:text-zinc-600 outline-none focus:border-cyan-500/50"
+                className="w-full rounded-lg border border-white/10 bg-ide-input py-1.5 pr-3 pl-8 text-xs text-zinc-200 placeholder:text-zinc-600 outline-none focus:border-cyan-500/50"
               />
             </div>
           )}
@@ -378,7 +396,7 @@ export function ChatPanel({ projectId, project, initialPrompt }) {
                     }}
                     className={`group flex w-full flex-col rounded-xl p-2.5 text-left transition-all cursor-pointer ${
                       isActive
-                        ? "bg-[#22222a] text-white shadow-sm"
+                        ? "bg-ide-tab-active text-white shadow-sm"
                         : "hover:bg-white/5 text-zinc-300"
                     }`}
                   >
@@ -501,7 +519,7 @@ export function ChatPanel({ projectId, project, initialPrompt }) {
                                 if (!isMultiline && !className) {
                                   return (
                                     <code
-                                      className="rounded bg-black/40 px-1 py-0.5 font-mono text-[11px] text-cyan-300 border border-white/5"
+                                      className="rounded bg-black/40 px-1 py-0.5 font-mono text-[11px] text-[#ebc22b] border border-white/5"
                                       {...props}
                                     >
                                       {children}
@@ -591,18 +609,18 @@ export function ChatPanel({ projectId, project, initialPrompt }) {
         )}
 
         <BorderGlow edgeSensitivity={30}
-  glowColor="40 80 80"
-  backgroundColor="#120F17"
-  borderRadius={15}
-  glowRadius={40}
-  glowIntensity={1}
-  coneSpread={25}
-  animated
-  colors={['#c084fc', '#f472b6', '#38bdf8']}
-  >
+          glowColor="40 80 80"
+          backgroundColor="#212121"
+          borderRadius={15}
+          glowRadius={40}
+          glowIntensity={1}
+          coneSpread={25}
+          animated
+          colors={['#c084fc', '#f472b6', '#38bdf8']}
+          >
           <form
             onSubmit={handleSubmit}
-            className="rounded-xl p-2"
+            className="rounded-xl p-2 "
           >
             <textarea
               ref={textareaRef}
@@ -616,7 +634,7 @@ export function ChatPanel({ projectId, project, initialPrompt }) {
                   handleSubmit();
                 }
               }}
-              placeholder="Ask Blaze..."
+              placeholder="Ask Auren..."
               aria-label="Message prompt"
             />
 
