@@ -46,13 +46,25 @@ export const useChat = (projectId, options = {}) => {
   const { onAiComplete } = options;
   const dispatch = useDispatch();
 
-  const { conversations, activeId, error, isSending, messagesByConversation } =
-    useSelector((state) => state.chat);
+  const {
+    conversations,
+    activeId: rawActiveId,
+    error,
+    isSending,
+    messagesByConversation,
+    currentProjectId,
+  } = useSelector((state) => state.chat);
 
-  const messages = messagesByConversation[activeId] || emptyMessages;
+  // Guard against stale state from a previously viewed project
+  const isCorrectProject = currentProjectId === projectId;
+  const activeId = isCorrectProject ? rawActiveId : null;
+  const safeConversations = isCorrectProject ? conversations : [];
+
+  const messages =
+    (activeId && messagesByConversation[activeId]) || emptyMessages;
 
   useEffect(() => {
-    dispatch(reset());
+    dispatch(reset(projectId));
     dispatch(
       addLocalConversation({
         _id: `local-${projectId}-initial`,
@@ -168,7 +180,7 @@ export const useChat = (projectId, options = {}) => {
   );
 
   return {
-    conversations,
+    conversations: safeConversations,
     activeId,
     messages,
     error,

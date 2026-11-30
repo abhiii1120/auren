@@ -120,11 +120,21 @@ export function ChatPanel({ projectId, project, initialPrompt, onFilesChanged })
 
   // Auto-send initial prompt from project creation page if present
   useEffect(() => {
-    if (initialPrompt && !initialSentRef.current && activeId && !isSending) {
+    const isProjectActive =
+      activeId &&
+      (activeId.startsWith(`local-${projectId}`) ||
+        conversations.some((c) => entityId(c) === activeId));
+
+    if (
+      initialPrompt &&
+      !initialSentRef.current &&
+      isProjectActive &&
+      !isSending
+    ) {
       initialSentRef.current = true;
       sendMessage(initialPrompt);
     }
-  }, [initialPrompt, activeId, isSending, sendMessage]);
+  }, [initialPrompt, activeId, isSending, sendMessage, projectId, conversations]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({

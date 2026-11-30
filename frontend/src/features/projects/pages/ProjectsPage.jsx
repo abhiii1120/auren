@@ -28,6 +28,7 @@ import { useDispatch } from "react-redux";
 import { projectsApi } from "@/shared/service/projectService.js";
 import { useAuth } from "@/features/auth/hooks/useAuth.js";
 import { logout } from "@/features/auth/state/authThunk.js";
+import { reset as resetChat } from "@/features/chat/state/chatSlice.js";
 import { ArchLogo } from "@/components/ui/Brand.jsx";
 
 function entityId(entity) {
@@ -175,6 +176,7 @@ export function ProjectsPage() {
       const newProject = await projectsApi.create(title);
 
       if (newProject) {
+        dispatch(resetChat(entityId(newProject)));
         navigate(`/projects/${entityId(newProject)}`, {
           state: {
             project: newProject,

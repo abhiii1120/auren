@@ -14,13 +14,17 @@ let initialState = {
   messagesByConversation: {},
   error: null,
   isSending: false,
+  currentProjectId: null,
 };
 
 let chatSlice = createSlice({
   name: "chat",
   initialState,
   reducers: {
-    reset: () => initialState,
+    reset: (state, action) => ({
+      ...initialState,
+      currentProjectId: action.payload || null,
+    }),
     setActive(state, action) {
       state.activeId = action.payload;
       state.error = "";
@@ -48,6 +52,7 @@ let chatSlice = createSlice({
   extraReducers: (builder) => {
     builder
       .addCase(fetchConversations.fulfilled, (state, action) => {
+        state.currentProjectId = action.meta.arg;
         if (Array.isArray(action.payload) && action.payload.length) {
           state.conversations = action.payload;
           state.activeId = entityId(action.payload[0]);
@@ -120,7 +125,11 @@ let chatSlice = createSlice({
       })
       .addCase(sendMessage.rejected, (state, action) => {
         state.isSending = false;
-        state.error = action.error.message;
+        state.error =
+          action.payload?.message ||
+          (typeof action.payload === "string" ? action.payload : null) ||
+          action.error?.message ||
+          "Failed to send message";
         for (const convId in state.messagesByConversation) {
           state.messagesByConversation[convId] = state.messagesByConversation[
             convId
@@ -131,7 +140,11 @@ let chatSlice = createSlice({
         (action) =>
           action.type.startsWith("chat/") && action.type.endsWith("/rejected"),
         (state, action) => {
-          state.error = action.error.message;
+          state.error =
+            action.payload?.message ||
+            (typeof action.payload === "string" ? action.payload : null) ||
+            action.error?.message ||
+            "An error occurred";
         },
       );
   },
