@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Editor } from "@monaco-editor/react";
 import { languageForPath } from "@/shared/utils/fileTree";
 import { FileCode2, FileJson2, FileText, Save, X } from "lucide-react";
+import { ArchLogo } from "@/components/ui/Brand.jsx";
 
 function getTabFileIcon(path) {
   if (!path) return <FileCode2 className="size-3.5 shrink-0 text-sky-400" />;
@@ -29,7 +30,7 @@ function getTabFileIcon(path) {
 
 function handleEditorWillMount(monaco) {
   // Define custom dark theme matching the workspace palette
-  monaco.editor.defineTheme("loveable-dark", {
+  monaco.editor.defineTheme("auren-dark", {
     base: "vs-dark",
     inherit: true,
     rules: [
@@ -185,10 +186,10 @@ export function CodeEditorPane({
   }, []);
 
   return (
-    <section className="flex min-h-0 min-w-0 flex-col bg-[#111116]">
+    <section className="flex min-h-0 min-w-0 flex-col bg-ide-shell">
       {/* Sleek IDE Tab Bar - Only shown when tabs exist */}
       {tabs.length > 0 && (
-        <div className="flex h-9 shrink-0 items-center justify-between border-b border-white/[0.06] bg-[#0c0c10] px-1">
+        <div className="flex h-9 shrink-0 items-center justify-between border-b border-ide-border-hairline bg-ide-tabbar px-1">
           <div className="ide-scroll flex h-full min-w-0 flex-1 items-end overflow-x-auto">
             {tabs.map((tab) => {
               const isActive = tab.path === activePath;
@@ -196,9 +197,9 @@ export function CodeEditorPane({
               return (
                 <button
                   key={tab.path}
-                  className={`group relative flex h-9 min-w-32 max-w-56 shrink-0 items-center gap-2 border-r border-white/[0.06] px-3 text-xs transition-colors cursor-pointer ${
+                  className={`group relative flex h-9 min-w-32 max-w-56 shrink-0 items-center gap-2 border-r border-ide-border-hairline px-3 text-xs transition-colors cursor-pointer ${
                     isActive
-                      ? "bg-[#16161e] text-zinc-100 font-medium"
+                      ? "bg-ide-tab-active text-zinc-100 font-medium"
                       : "bg-transparent text-zinc-400 hover:bg-white/[0.03] hover:text-zinc-200"
                   }`}
                   type="button"
@@ -207,7 +208,7 @@ export function CodeEditorPane({
                 >
                   {/* Active Top Accent Line */}
                   {isActive && (
-                    <span className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-500" />
+                    <span className="absolute inset-x-0 top-0 h-[2px] bg-[#c8c8c8]" />
                   )}
 
                   {/* File Icon */}
@@ -277,7 +278,7 @@ export function CodeEditorPane({
             path={activeTab.path}
             language={languageForPath(activeTab.path)}
             value={activeTab.content}
-            theme="loveable-dark"
+            theme="auren-dark"
             beforeMount={handleEditorWillMount}
             onMount={handleEditorDidMount}
             onChange={(value) => onChange(activeTab.path, value || "")}
@@ -311,24 +312,12 @@ export function CodeEditorPane({
             <div className="flex flex-col items-center">
               {/* Antigravity Arch Logo */}
               <div className="opacity-90">
-                <svg
-                  width="44"
-                  height="44"
-                  viewBox="0 0 68 68"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                  className="text-white"
-                >
-                  <path
-                    d="M18 52C22.5 39 27.5 22 34 16C40.5 22 45.5 39 50 52C43.5 47 38.5 44 34 44C29.5 44 24.5 47 18 52Z"
-                    fill="currentColor"
-                  />
-                </svg>
+                <ArchLogo className="size-11 text-white" />
               </div>
 
               {/* Title */}
               <h2 className="mt-3 text-[14px] font-normal tracking-wide text-zinc-300">
-                Antigravity IDE
+                Auren IDE
               </h2>
 
               {/* Shortcut Row */}

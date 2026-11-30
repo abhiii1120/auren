@@ -12,7 +12,7 @@ export function WorkspaceHeader({
   onToggleMode,
 }) {
   return (
-    <header className="flex h-[35px] items-center justify-between border-b border-[#282828] bg-[#181818] px-2 text-zinc-300 select-none">
+    <header className="flex h-ide-header items-center justify-between border-b border-ide-header-border bg-ide-header px-2 text-zinc-300 select-none">
       {/* Left side: Logo in 2/3 size */}
       <div className="flex items-center gap-2 pl-1">
         <Brand showText={false} size="size-[21px]" />
@@ -20,8 +20,8 @@ export function WorkspaceHeader({
 
       {/* Middle: Project title with website name */}
       <div className="pointer-events-none min-w-0 flex-1 px-4 text-center">
-        <span className="truncate text-[12px] font-normal text-[#cccccc] tracking-normal font-sans">
-          {project?.title || "Untitled Project"} - loveable
+        <span className="truncate text-[12px] font-normal text-ide-text-primary tracking-normal font-sans">
+          {project?.title || "Untitled Project"} - Auren
         </span>
       </div>
 
@@ -30,7 +30,7 @@ export function WorkspaceHeader({
         <button
           type="button"
           onClick={onToggleLeftPanel}
-          className={`grid size-6.5 place-items-center rounded transition-colors ${
+          className={`grid size-5.5 place-items-center rounded transition-colors ${
             showLeftPanel
               ? "text-zinc-200 bg-white/10"
               : "text-zinc-500 hover:bg-white/5 hover:text-zinc-300"
@@ -44,7 +44,7 @@ export function WorkspaceHeader({
         <button
           type="button"
           onClick={onToggleRightPanel}
-          className={`grid size-6.5 place-items-center rounded transition-colors ${
+          className={`grid size-5.5 place-items-center rounded transition-colors ${
             showRightPanel
               ? "text-zinc-200 bg-white/10"
               : "text-zinc-500 hover:bg-white/5 hover:text-zinc-300"

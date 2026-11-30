@@ -62,9 +62,73 @@
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
+
+  /* ==========================================================================
+     IDE & Workspace Theme Utilities
+     Maps theme tokens from theme.css to Tailwind utility classes
+     ========================================================================== */
+
+  /* Heights & Dimensions (e.g. h-ide-header, h-ide-tab) */
+  --spacing-ide-header: var(--ide-header-height);
+  --spacing-ide-tab: var(--ide-tab-height);
+  --spacing-ide-row: var(--ide-row-height);
+
+  /* IDE Surfaces & Backgrounds (e.g. bg-ide-shell, bg-ide-sidebar) */
+  --color-ide-shell: var(--ide-shell-bg);
+  --color-ide-startup: var(--ide-startup-bg);
+  --color-ide-header: var(--ide-header-bg);
+  --color-ide-sidebar: var(--ide-sidebar-bg);
+  --color-ide-tabbar: var(--ide-tabbar-bg);
+  --color-ide-tab-active: var(--ide-tab-active-bg);
+  --color-ide-menu: var(--ide-menu-bg);
+  --color-ide-input: var(--ide-input-bg);
+  --color-ide-preview-header: var(--ide-preview-header-bg);
+  --color-ide-chat: var(--ide-chat-bg);
+  --color-ide-item-active: var(--ide-item-active-bg);
+  --color-ide-error-banner: var(--ide-error-banner-bg);
+
+  /* IDE Borders & Dividers (e.g. border-ide-menu-border, border-ide-header-border) */
+  --color-ide-header-border: var(--ide-header-border);
+  --color-ide-border-subtle: var(--ide-border-subtle);
+  --color-ide-border-hairline: var(--ide-border-hairline);
+  --color-ide-menu-border: var(--ide-menu-border);
+  --color-ide-accent-blue: var(--ide-accent-blue);
+
+  /* IDE Interactive States (e.g. hover:bg-ide-menu-hover, bg-ide-row-selected) */
+  --color-ide-menu-hover: var(--ide-menu-hover-bg);
+  --color-ide-row-hover: var(--ide-row-hover-bg);
+  --color-ide-row-selected: var(--ide-row-selected-bg);
+  --color-ide-selection: var(--ide-selection-bg);
+
+  /* IDE Foreground & Text Colors (e.g. text-ide-text-primary, text-ide-text-muted) */
+  --color-ide-text-primary: var(--ide-text-primary);
+  --color-ide-text-secondary: var(--ide-text-secondary);
+  --color-ide-text-muted: var(--ide-text-muted);
+  --color-ide-text-title: var(--ide-text-title);
+
+  /* Technology Badges (e.g. text-tech-typescript, text-tech-docker) */
+  --color-tech-docker: var(--tech-docker);
+  --color-tech-typescript: var(--tech-typescript);
+  --color-tech-javascript: var(--tech-javascript);
+  --color-tech-react: var(--tech-react);
+  --color-tech-nextjs: var(--tech-nextjs);
+  --color-tech-npm: var(--tech-npm);
+
+  /* Projects Dashboard */
+  --color-projects-bg-primary: var(--projects-bg-primary);
+  --color-projects-sidebar: var(--projects-sidebar-bg);
+  --color-projects-canvas: var(--projects-canvas-bg);
+  --color-projects-card: var(--projects-card-bg);
+  --color-projects-popover: var(--projects-popover-bg);
+
+  /* Elevation (e.g. shadow-ide-menu) */
+  --shadow-ide-menu: var(--ide-menu-shadow);
 }
 
 
+/* ==========================================================================
+   CSS Reset & Base Interactive Elements
+   ========================================================================== */
 * {
   box-sizing: border-box;
   letter-spacing: 0;
@@ -94,6 +158,9 @@ button:not(:disabled),
   cursor: pointer;
 }
 
+/* ==========================================================================
+   Authentication & Hero Visuals
+   ========================================================================== */
 .auth-visual::before {
   position: absolute;
   inset: 0;
@@ -116,30 +183,41 @@ button:not(:disabled),
   transform: rotate(24deg);
 }
 
+/* ==========================================================================
+   Text Selection Styling
+   ========================================================================== */
 ::selection {
   color: white;
-  background: #6e45ff;
+  background: var(--accent-primary, #6e45ff);
 }
 
 .project-page ::selection,
 .workspace-shell ::selection {
-  background: #0e7490;
+  background: var(--ide-row-selected-bg, #094771);
 }
 
+/* ==========================================================================
+   Workspace Layout Grids
+   ========================================================================== */
+/** Main workspace 2-column layout: Left (Code/Preview area) vs Right (Chat Panel) */
 .workspace-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(310px, 360px);
   min-height: 0;
 }
 
+/** Internal code area 2-column layout: Left (File Explorer) vs Right (Editor tabs) */
 .workspace-code-grid {
   display: grid;
   grid-template-columns: minmax(210px, 260px) minmax(0, 1fr);
   min-height: 0;
 }
 
+/* ==========================================================================
+   VS Code Custom Scrollbars
+   ========================================================================== */
 .ide-scroll {
-  scrollbar-color: #3f3f46 transparent;
+  scrollbar-color: var(--ide-menu-border, #3c3c3c) transparent;
   scrollbar-width: thin;
 }
 
@@ -149,9 +227,17 @@ button:not(:disabled),
 }
 
 .ide-scroll::-webkit-scrollbar-thumb {
-  background: #3f3f46;
+  background: var(--ide-menu-border, #3c3c3c);
+  border-radius: 3px;
 }
 
+.ide-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--ide-text-muted, #858585);
+}
+
+/* ==========================================================================
+   Responsive Breakpoints
+   ========================================================================== */
 @media (max-width: 900px) {
   .workspace-grid {
     grid-template-columns: minmax(0, 1fr) 300px;
@@ -186,7 +272,7 @@ button:not(:disabled),
   }
 
   .workspace-grid > aside {
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-top: 1px solid var(--ide-border-subtle, rgba(255, 255, 255, 0.08));
     border-left: 0;
   }
 
@@ -203,6 +289,6 @@ button:not(:disabled),
 
   .workspace-code-grid > aside {
     border-right: 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 1px solid var(--ide-border-subtle, rgba(255, 255, 255, 0.08));
   }
 }

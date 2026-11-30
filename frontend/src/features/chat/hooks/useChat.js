@@ -42,7 +42,8 @@ export function formatTime(value) {
   }).format(new Date(value));
 }
 
-export const useChat = (projectId) => {
+export const useChat = (projectId, options = {}) => {
+  const { onAiComplete } = options;
   const dispatch = useDispatch();
 
   const { conversations, activeId, error, isSending, messagesByConversation } =
@@ -147,6 +148,9 @@ export const useChat = (projectId) => {
             action.payload?.conversationId || action.meta?.arg?.conversationId;
           if (finalConvId && !finalConvId.startsWith("local-")) {
             dispatch(fetchMessages(finalConvId));
+          }
+          if (onAiComplete) {
+            onAiComplete();
           }
         });
       } else {

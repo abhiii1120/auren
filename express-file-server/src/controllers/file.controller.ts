@@ -3,13 +3,71 @@ import { HttpError, parseFilenamesQuery } from "../utils/path.util.js";
 import * as fileService from "../service/file.servicce.js";
 
 function asFilePayload(body: unknown): Record<string, string> {
-  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+  if (typeof body !== "object" || body === null) {
     throw new HttpError(
       400,
-      "Requset body must be a JSON obejct of filename -> content",
+      "Request body must be a JSON object of filename -> content",
     );
   }
-  return body as Record<string, string>;
+
+  function clean(p: string): string {
+    return p.trim().replace(/^[/\\]+/, "");
+  }
+
+  // Handle array: [ { path: "...", content: "..." }, ... ]
+  if (Array.isArray(body)) {
+    const res: Record<string, string> = {};
+    for (const item of body) {
+      if (item && typeof item === "object") {
+        const p = (item as any).path ?? (item as any).filename;
+        const c = (item as any).content ?? (item as any).code;
+        if (typeof p === "string" && typeof c === "string") {
+          const cp = clean(p);
+          if (cp) res[cp] = c;
+        }
+      }
+    }
+    return res;
+  }
+
+  const obj = body as Record<string, any>;
+
+  // Handle single file object: { path: "...", content: "..." }
+  const directPath = obj.path ?? obj.filename;
+  const directContent = obj.content ?? obj.code;
+  if (
+    typeof directPath === "string" &&
+    typeof directContent === "string" &&
+    directPath.toLowerCase() !== "path" &&
+    directPath.toLowerCase() !== "content"
+  ) {
+    const cp = clean(directPath);
+    return cp ? { [cp]: directContent } : {};
+  }
+
+  // Handle object with misordered keys or array inside:
+  if (Array.isArray(obj.files)) {
+    return asFilePayload(obj.files);
+  }
+
+  const result: Record<string, string> = {};
+  for (const [key, val] of Object.entries(obj)) {
+    if (typeof val === "string") {
+      if ((key.toLowerCase() === "path" || key.toLowerCase() === "filename") && typeof obj.content === "string") {
+        const cp = clean(val);
+        if (cp) result[cp] = obj.content;
+      } else if (
+        key.toLowerCase() !== "path" &&
+        key.toLowerCase() !== "content" &&
+        key.toLowerCase() !== "lang"
+      ) {
+        const cp = clean(key);
+        if (cp) result[cp] = val;
+      }
+    }
+  }
+
+  return result;
 }
 
 export async function getFileTree(

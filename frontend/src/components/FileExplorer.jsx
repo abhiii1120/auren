@@ -169,7 +169,7 @@ function getFileIcon(name) {
   // Docker
   if (lower.startsWith("dockerfile") || lower.includes("dockerignore")) {
     return (
-      <svg className="size-3.5 shrink-0 text-[#2496ed]" viewBox="0 0 24 24" fill="currentColor">
+      <svg className="size-3.5 shrink-0 text-tech-docker" viewBox="0 0 24 24" fill="currentColor">
         <path d="M13 3h2v2h-2V3zm-3 3h2v2h-2V6zm3 0h2v2h-2V6zm3 0h2v2h-2V6zm-9 3h2v2H7V9zm3 0h2v2h-2V9zm3 0h2v2h-2V9zm3 0h2v2h-2V9zm3 0h2v2h-2V9zm1 3c-.5 0-.9.2-1.3.5-.8-.5-1.9-.8-3-.8-1.5 0-2.8.5-3.8 1.4-.4-.3-.9-.4-1.4-.4-1.4 0-2.5 1-2.5 2.3 0 .4.1.8.3 1.2C3.1 16.9 2 18.3 2 20c0 .6.4 1 1 1 5.5 0 10-1.8 13.5-5 .7.1 1.4.1 2.1-.2 1.4-.5 2.4-1.6 2.4-3 0-.5-.4-.8-.9-.8h-.1z" />
       </svg>
     );
@@ -179,7 +179,7 @@ function getFileIcon(name) {
   if (lower.startsWith("tsconfig")) {
     return (
       <span className="relative inline-flex items-center justify-center size-3.5 shrink-0 select-none">
-        <span className="font-bold text-[9px] text-[#3178c6] tracking-tighter">TS</span>
+        <span className="font-bold text-[9px] text-tech-typescript tracking-tighter">TS</span>
         <span className="absolute -bottom-1 -right-1 text-[7px] text-zinc-400">⚙</span>
       </span>
     );
@@ -188,7 +188,7 @@ function getFileIcon(name) {
   // package.json / package-lock.json
   if (lower.startsWith("package")) {
     return (
-      <svg className="size-3.5 shrink-0 text-[#34d399]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <svg className="size-3.5 shrink-0 text-tech-npm" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
         <path d="M12 2l8 4.5v9L12 20l-8-4.5v-9L12 2z" />
         <text x="12" y="14" fontSize="7" fontWeight="bold" fill="currentColor" stroke="none" textAnchor="middle">JS</text>
       </svg>
@@ -198,7 +198,7 @@ function getFileIcon(name) {
   // TypeScript
   if (lower.endsWith(".ts")) {
     return (
-      <span className="font-bold text-[10px] text-[#3178c6] tracking-tighter w-3.5 shrink-0 text-center select-none">
+      <span className="font-bold text-[10px] text-tech-typescript tracking-tighter w-3.5 shrink-0 text-center select-none">
         TS
       </span>
     );
@@ -207,7 +207,7 @@ function getFileIcon(name) {
   // TypeScript React
   if (lower.endsWith(".tsx")) {
     return (
-      <span className="font-bold text-[9px] text-[#29b6f6] tracking-tighter w-3.5 shrink-0 text-center select-none">
+      <span className="font-bold text-[9px] text-tech-nextjs tracking-tighter w-3.5 shrink-0 text-center select-none">
         TSX
       </span>
     );
@@ -216,7 +216,7 @@ function getFileIcon(name) {
   // JavaScript React
   if (lower.endsWith(".jsx")) {
     return (
-      <span className="font-bold text-[9px] text-[#00d8ff] tracking-tighter w-3.5 shrink-0 text-center select-none">
+      <span className="font-bold text-[9px] text-tech-react tracking-tighter w-3.5 shrink-0 text-center select-none">
         JSX
       </span>
     );
@@ -225,7 +225,7 @@ function getFileIcon(name) {
   // JavaScript
   if (lower.endsWith(".js") || lower.endsWith(".mjs") || lower.endsWith(".cjs")) {
     return (
-      <span className="font-bold text-[10px] text-[#facc15] tracking-tighter w-3.5 shrink-0 text-center select-none">
+      <span className="font-bold text-[10px] text-tech-javascript tracking-tighter w-3.5 shrink-0 text-center select-none">
         JS
       </span>
     );
@@ -323,10 +323,10 @@ function CreatingRowNode({ node, style, onSubmit, onCancel }) {
           type="text"
           value={currentName}
           onChange={(e) => setCurrentName(e.target.value)}
-          className={`h-5 w-full bg-[#1e1e1e] text-white text-[12px] px-1.5 py-0 border outline-none rounded-[2px] font-sans selection:bg-[#04395e] shadow-inner ${
+          className={`h-5 w-full bg-ide-menu text-white text-[12px] px-1.5 py-0 border outline-none rounded-[2px] font-sans selection:bg-ide-selection shadow-inner ${
             isTaken
               ? "border-red-500 focus:border-red-500"
-              : "border-[#007fd4] focus:border-[#007fd4]"
+              : "border-ide-accent-blue focus:border-ide-accent-blue"
           }`}
           placeholder=""
           onKeyDown={handleKeyDown}
@@ -338,7 +338,7 @@ function CreatingRowNode({ node, style, onSubmit, onCancel }) {
           onClick={(e) => e.stopPropagation()}
         />
         {isTaken && (
-          <div className="absolute left-0 top-full z-50 mt-1 max-w-xs rounded border border-red-500/60 bg-[#401212] px-2 py-1 text-[11px] font-medium text-red-100 shadow-2xl pointer-events-none whitespace-normal leading-tight">
+          <div className="absolute left-0 top-full z-50 mt-1 max-w-xs rounded border border-red-500/60 bg-ide-error-banner px-2 py-1 text-[11px] font-medium text-red-100 shadow-2xl pointer-events-none whitespace-normal leading-tight">
             A file or folder &apos;{trimmed}&apos; already exists at this location.
           </div>
         )}
@@ -395,10 +395,10 @@ function InlineRenameInput({ defaultValue, isFolder, checkTaken, onSubmit, onCan
         value={currentVal}
         onChange={(e) => setCurrentVal(e.target.value)}
         type="text"
-        className={`h-5 w-full bg-[#1e1e1e] text-white text-[12.5px] px-1.5 py-0 border outline-none rounded-[2px] font-sans selection:bg-[#04395e] shadow-inner ${
+        className={`h-5 w-full bg-ide-menu text-white text-[12.5px] px-1.5 py-0 border outline-none rounded-[2px] font-sans selection:bg-ide-selection shadow-inner ${
           isTaken
             ? "border-red-500 focus:border-red-500"
-            : "border-[#007fd4] focus:border-[#007fd4]"
+            : "border-ide-accent-blue focus:border-ide-accent-blue"
         }`}
         onKeyDown={handleKeyDown}
         onBlur={() => {
@@ -412,7 +412,7 @@ function InlineRenameInput({ defaultValue, isFolder, checkTaken, onSubmit, onCan
         onClick={(e) => e.stopPropagation()}
       />
       {isTaken && (
-        <div className="absolute left-0 top-full z-50 mt-1 max-w-xs rounded border border-red-500/60 bg-[#401212] px-2 py-1 text-[11px] font-medium text-red-100 shadow-2xl pointer-events-none whitespace-normal leading-tight">
+        <div className="absolute left-0 top-full z-50 mt-1 max-w-xs rounded border border-red-500/60 bg-ide-error-banner px-2 py-1 text-[11px] font-medium text-red-100 shadow-2xl pointer-events-none whitespace-normal leading-tight">
           A file or folder &apos;{trimmed}&apos; already exists at this location.
         </div>
       )}
@@ -444,7 +444,7 @@ function FileNode({ node, style, dragHandle }) {
       style={style}
       className={`group relative flex items-center gap-1.5 pr-2 py-0.5 text-[12.5px] font-normal cursor-pointer select-none transition-colors ${
         isSelected
-          ? "bg-[#252530] text-white"
+          ? "bg-ide-item-active text-white"
           : "text-zinc-300 hover:bg-white/[0.04] hover:text-white"
       }`}
       onClick={(event) => {
@@ -549,7 +549,7 @@ export function FileExplorer({
   onRefresh,
   onRelocate,
   onRemove,
-  projectName = "loveable",
+  projectName = "Auren",
 }) {
   const containerRef = useRef(null);
   const treeRef = useRef(null);
@@ -883,9 +883,9 @@ export function FileExplorer({
   }
 
   return (
-    <aside className="flex min-h-0 flex-col border-r border-white/8 bg-[#17171d]">
+    <aside className="flex min-h-0 flex-col border-r border-ide-border-subtle bg-ide-sidebar">
       {/* Explorer Top Header with Title and Three-Dots Menu */}
-      <div className="relative flex h-9 shrink-0 items-center justify-between border-b border-white/8 px-3 select-none">
+      <div className="relative flex h-9 shrink-0 items-center justify-between border-b border-ide-border-subtle px-3 select-none">
         <span className="text-[11px] font-semibold text-zinc-300 tracking-normal">
           Explorer
         </span>
@@ -901,10 +901,10 @@ export function FileExplorer({
           </button>
 
           {moreMenuOpen && (
-            <div className="absolute right-0 top-full mt-1 z-50 min-w-[140px] rounded-[4px] border border-[#3c3c3c] bg-[#1e1e1e] p-1 text-[12px] text-[#cccccc] shadow-[0_4px_16px_rgba(0,0,0,0.55)] select-none">
+            <div className="absolute right-0 top-full mt-1 z-50 min-w-[140px] rounded-[4px] border border-ide-menu-border bg-ide-menu p-1 text-[12px] text-ide-text-primary shadow-ide-menu select-none">
               <button
                 type="button"
-                className="flex w-full items-center gap-2 rounded-[3px] px-2.5 py-1.5 text-left transition-colors hover:bg-[#04395e] hover:text-white cursor-pointer"
+                className="flex w-full items-center gap-2 rounded-[3px] px-2.5 py-1.5 text-left transition-colors hover:bg-ide-menu-hover hover:text-white cursor-pointer"
                 onClick={() => {
                   setMoreMenuOpen(false);
                   startCreate("file", "/");
@@ -914,7 +914,7 @@ export function FileExplorer({
               </button>
               <button
                 type="button"
-                className="flex w-full items-center gap-2 rounded-[3px] px-2.5 py-1.5 text-left transition-colors hover:bg-[#04395e] hover:text-white cursor-pointer"
+                className="flex w-full items-center gap-2 rounded-[3px] px-2.5 py-1.5 text-left transition-colors hover:bg-ide-menu-hover hover:text-white cursor-pointer"
                 onClick={() => {
                   setMoreMenuOpen(false);
                   startCreate("folder", "/");
@@ -922,10 +922,10 @@ export function FileExplorer({
               >
                 <span>New Folder</span>
               </button>
-              <div className="my-1 border-b border-[#3c3c3c]" />
+              <div className="my-1 border-b border-ide-menu-border" />
               <button
                 type="button"
-                className="flex w-full items-center justify-between gap-2 rounded-[3px] px-2.5 py-1.5 text-left transition-colors hover:bg-[#04395e] hover:text-white cursor-pointer"
+                className="flex w-full items-center justify-between gap-2 rounded-[3px] px-2.5 py-1.5 text-left transition-colors hover:bg-ide-menu-hover hover:text-white cursor-pointer"
                 onClick={() => {
                   setMoreMenuOpen(false);
                   setShowFilter(true);
@@ -944,7 +944,7 @@ export function FileExplorer({
           <Search className="absolute top-2 left-2 size-3.5 text-zinc-500" />
           <input
             ref={filterInputRef}
-            className="h-8 w-full rounded border border-white/8 bg-[#111116] pr-8 pl-7 text-xs font-semibold text-zinc-300 outline-none placeholder:text-zinc-500 focus:border-cyan-500/70"
+            className="h-8 w-full rounded border border-ide-border-subtle bg-ide-input pr-8 pl-7 text-xs font-semibold text-zinc-300 outline-none placeholder:text-zinc-500 focus:border-cyan-500/70"
             value={searchTerm}
             onChange={(event) => setSearchTerm(event.target.value)}
             onKeyDown={(event) => {
@@ -1011,7 +1011,7 @@ export function FileExplorer({
         </Tree>
         {isMutating && (
           <div
-            className="absolute inset-0 bg-[#17171d]/45"
+            className="absolute inset-0 bg-ide-sidebar/45"
             aria-label="Updating files"
           />
         )}
@@ -1020,7 +1020,7 @@ export function FileExplorer({
       {contextMenu && (
         <div
           ref={contextMenuRef}
-          className="fixed z-50 min-w-[200px] rounded-[4px] border border-[#3c3c3c] bg-[#1e1e1e] p-1 text-[12px] text-[#cccccc] shadow-[0_4px_16px_rgba(0,0,0,0.55)] select-none"
+          className="fixed z-50 min-w-[200px] rounded-[4px] border border-ide-menu-border bg-ide-menu p-1 text-[12px] text-ide-text-primary shadow-ide-menu select-none"
           style={{
             top: Math.min(
               contextMenu.y,
@@ -1040,7 +1040,7 @@ export function FileExplorer({
             <>
               <button
                 type="button"
-                className="group flex w-full items-center justify-between rounded-[3px] px-3 py-1.5 text-left transition-colors hover:bg-[#04395e] hover:text-white cursor-pointer"
+                className="group flex w-full items-center justify-between rounded-[3px] px-3 py-1.5 text-left transition-colors hover:bg-ide-menu-hover hover:text-white cursor-pointer"
                 onClick={() => {
                   startCreate("file", contextMenu.node.data.id);
                   setContextMenu(null);
@@ -1050,7 +1050,7 @@ export function FileExplorer({
               </button>
               <button
                 type="button"
-                className="group flex w-full items-center justify-between rounded-[3px] px-3 py-1.5 text-left transition-colors hover:bg-[#04395e] hover:text-white cursor-pointer"
+                className="group flex w-full items-center justify-between rounded-[3px] px-3 py-1.5 text-left transition-colors hover:bg-ide-menu-hover hover:text-white cursor-pointer"
                 onClick={() => {
                   startCreate("folder", contextMenu.node.data.id);
                   setContextMenu(null);
@@ -1058,30 +1058,30 @@ export function FileExplorer({
               >
                 <span>New Folder...</span>
               </button>
-              <div className="my-1 border-b border-[#3c3c3c]" />
+              <div className="my-1 border-b border-ide-menu-border" />
               <button
                 type="button"
-                className="group flex w-full items-center justify-between rounded-[3px] px-3 py-1.5 text-left transition-colors hover:bg-[#04395e] hover:text-white cursor-pointer"
+                className="group flex w-full items-center justify-between rounded-[3px] px-3 py-1.5 text-left transition-colors hover:bg-ide-menu-hover hover:text-white cursor-pointer"
                 onClick={() => {
                   startRename(contextMenu.node.data);
                   setContextMenu(null);
                 }}
               >
                 <span>Rename...</span>
-                <span className="text-[11px] text-[#858585] group-hover:text-zinc-200">
+                <span className="text-[11px] text-ide-text-muted group-hover:text-zinc-200">
                   F2
                 </span>
               </button>
               <button
                 type="button"
-                className="group flex w-full items-center justify-between rounded-[3px] px-3 py-1.5 text-left transition-colors hover:bg-[#04395e] hover:text-white cursor-pointer"
+                className="group flex w-full items-center justify-between rounded-[3px] px-3 py-1.5 text-left transition-colors hover:bg-ide-menu-hover hover:text-white cursor-pointer"
                 onClick={() => {
                   deleteNode(contextMenu.node.data);
                   setContextMenu(null);
                 }}
               >
                 <span>Delete</span>
-                <span className="text-[11px] text-[#858585] group-hover:text-zinc-200">
+                <span className="text-[11px] text-ide-text-muted group-hover:text-zinc-200">
                   Delete
                 </span>
               </button>
@@ -1090,27 +1090,27 @@ export function FileExplorer({
             <>
               <button
                 type="button"
-                className="group flex w-full items-center justify-between rounded-[3px] px-3 py-1.5 text-left transition-colors hover:bg-[#04395e] hover:text-white cursor-pointer"
+                className="group flex w-full items-center justify-between rounded-[3px] px-3 py-1.5 text-left transition-colors hover:bg-ide-menu-hover hover:text-white cursor-pointer"
                 onClick={() => {
                   startRename(contextMenu.node.data);
                   setContextMenu(null);
                 }}
               >
                 <span>Rename...</span>
-                <span className="text-[11px] text-[#858585] group-hover:text-zinc-200">
+                <span className="text-[11px] text-ide-text-muted group-hover:text-zinc-200">
                   F2
                 </span>
               </button>
               <button
                 type="button"
-                className="group flex w-full items-center justify-between rounded-[3px] px-3 py-1.5 text-left transition-colors hover:bg-[#04395e] hover:text-white cursor-pointer"
+                className="group flex w-full items-center justify-between rounded-[3px] px-3 py-1.5 text-left transition-colors hover:bg-ide-menu-hover hover:text-white cursor-pointer"
                 onClick={() => {
                   deleteNode(contextMenu.node.data);
                   setContextMenu(null);
                 }}
               >
                 <span>Delete</span>
-                <span className="text-[11px] text-[#858585] group-hover:text-zinc-200">
+                <span className="text-[11px] text-ide-text-muted group-hover:text-zinc-200">
                   Delete
                 </span>
               </button>
