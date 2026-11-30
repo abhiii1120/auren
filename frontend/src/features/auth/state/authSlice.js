@@ -28,40 +28,46 @@ export const authSlice = createSlice({
     builder
     // --- all addCase calls first ---
     .addCase(refresh.fulfilled,(state,action) => {
+        state.isloading = false;
         state.accessToken = action.payload.accessToken;
         state.user = action.payload.user ?? state.user;
         state.isAuthenticated = true;
         state.initialized = true;
     })
     .addCase(refresh.rejected,() => ({
-        ...initialState,initialized:true
+        ...initialState,
+        initialized: true,
+        isloading: false,
     }))
     .addCase(bootstrapSession.fulfilled,(state,action) => {
-        if(action.payload.skipped){
-            state.initialized = true;
+        state.isloading = false;
+        state.initialized = true;
+        if(action.payload?.skipped){
             return;
         }
         state.accessToken = action.payload.accessToken;
         state.user = action.payload.UserData;
-        state.isAuthenticated = true
-        state.initialized = true
+        state.isAuthenticated = true;
     })
     .addCase(bootstrapSession.rejected,() => ({
         ...initialState,
-        initialized:true
+        initialized: true,
+        isloading: false,
     }))
     .addCase(logout.fulfilled,() => ({
         ...initialState,
-        initialized:true
+        initialized: true,
+        isloading: false,
     }))
     .addCase(logout.rejected,() => ({
         ...initialState,
-        initialized:true
+        initialized: true,
+        isloading: false,
     }))
     // --- then all addMatcher calls ---
     .addMatcher(
         (action) =>
-        [register.pending,login.pending].some((t) => t.match(action)),
+        [register.pending, login.pending, refresh.pending, bootstrapSession.pending].some((t) => t.match(action)),
         (state) => {
             state.isloading = true;
             state.error = null;
