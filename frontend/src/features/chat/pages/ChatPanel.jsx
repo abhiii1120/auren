@@ -184,6 +184,11 @@ export function ChatPanel({ projectId, project, initialPrompt }) {
     return true;
   });
 
+  const hasStreamingText = messages.some(
+    (m) => m.isStreaming && Boolean(m.content?.trim()),
+  );
+  const isThinking = isSending && !hasStreamingText;
+
   return (
     <aside className="relative flex h-full min-h-0 flex-col bg-[#141416] text-zinc-300 select-none border-l border-white/5">
       {/* Top Header */}
@@ -549,7 +554,7 @@ export function ChatPanel({ projectId, project, initialPrompt }) {
               );
             })}
 
-            {isSending && (
+            {isThinking && (
               <div className="py-2.5 pl-2">
                 <LatticeLoader
                   status="working"
