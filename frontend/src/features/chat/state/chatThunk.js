@@ -46,12 +46,16 @@ export const fetchMessages = createAsyncThunk(
 
 export const sendMessage = createAsyncThunk(
   "chat/sendMessages",
-  async ({ conversationId, content, projectId }, { rejectWithValue }) => {
+  async (
+    { conversationId, content, projectId, onToken },
+    { rejectWithValue },
+  ) => {
     try {
       const result = await AiService.sendMessage({
         conversationId,
         content,
         projectId,
+        onToken,
       });
       return {
         previousConversationId: conversationId,

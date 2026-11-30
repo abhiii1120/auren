@@ -4,6 +4,7 @@ import { useDispatch, useSelector } from "react-redux";
 import {
   addLocalConversation,
   addLocalMessage,
+  updateStreamingMessage,
   reset,
   setActive,
 } from "../state/chatSlice";
@@ -111,18 +112,43 @@ export const useChat = (projectId) => {
         }),
       );
 
+      const streamingAiId = `streaming-${Date.now()}`;
+      dispatch(
+        addLocalMessage({
+          conversationId: activeId,
+          message: {
+            _id: streamingAiId,
+            author: "ai",
+            content: "",
+            createdAt: new Date().toISOString(),
+            isStreaming: true,
+          },
+        }),
+      );
+
       if (AiService.enabled) {
         dispatch(
-          sendMessageThunk({ conversationId: activeId, content, projectId }),
+          sendMessageThunk({
+            conversationId: activeId,
+            content,
+            projectId,
+            onToken: (token, fullText) => {
+              dispatch(
+                updateStreamingMessage({
+                  conversationId: activeId,
+                  messageId: streamingAiId,
+                  content: fullText,
+                }),
+              );
+            },
+          }),
         );
       } else {
         dispatch(
-          addLocalMessage({
+          updateStreamingMessage({
             conversationId: activeId,
-            message: localMessage(
-              "ai",
-              "The AI service is not available in this environment yet.",
-            ),
+            messageId: streamingAiId,
+            content: "The AI service is not available in this environment yet.",
           }),
         );
       }
