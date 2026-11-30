@@ -31,6 +31,10 @@ export function WorkspacePage() {
   const [filePaths, setFilePaths] = useState([])
   const [fileError, setFileError] = useState('')
   const [tabs, setTabs] = useState([])
+  const tabsRef = useRef(tabs)
+  useEffect(() => {
+    tabsRef.current = tabs
+  }, [tabs])
   const [activePath, setActivePath] = useState(null)
   const [isSaving, setIsSaving] = useState(false)
   const [mode, setMode] = useState('code')
@@ -56,19 +60,17 @@ export function WorkspacePage() {
         if (!currentProject) throw new Error('Project not found.')
         if (active) setProject(currentProject)
 
-        // Launch if the project is not yet running or missing runtimeId
-        if (!currentProject.runtimeId || currentProject.status !== 'running') {
-          launchPromise.current ??= projectsApi.launch(projectId)
-          currentProject = await launchPromise.current
-          if (active) setProject(currentProject)
-        }
+        // Ensure the pod is running in Kubernetes
+        launchPromise.current ??= projectsApi.launch(projectId)
+        currentProject = await launchPromise.current
+        if (active) setProject(currentProject)
 
         const currentRuntimeId = currentProject.runtimeId || entityId(currentProject)
         if (!currentRuntimeId) {
           throw new Error('Project runtime could not be assigned.')
         }
 
-        // Poll until the pod is running and the file-server container responds
+        // Poll until the pod is ready and the file-server container responds
         let ready = false
         let treePaths = []
         for (let attempt = 0; attempt < 60; attempt += 1) {
@@ -78,15 +80,6 @@ export function WorkspacePage() {
             ready = true
             break
           } catch (treeError) {
-            // If the pod was killed / dead on first try, trigger launch to rebuild it
-            if (attempt === 0) {
-              try {
-                const relaunched = await projectsApi.launch(projectId)
-                if (active && relaunched) setProject(relaunched)
-              } catch (_) {
-                // Ignore if launch is already in progress
-              }
-            }
             await wait(2000)
           }
         }
@@ -167,16 +160,19 @@ export function WorkspacePage() {
   }
 
   async function saveFile(path) {
-    const tab = tabs.find((item) => item.path === path)
-    if (!tab || !runtimeId || !tab.isDirty) return
+    const targetPath = path || activePath
+    if (!targetPath || !runtimeId) return
+
+    const tab = tabsRef.current.find((item) => item.path === targetPath)
+    if (!tab) return
 
     setIsSaving(true)
     setFileError('')
     try {
-      await filesApi.update(runtimeId, { [path]: tab.content })
+      await filesApi.update(runtimeId, { [targetPath]: tab.content })
       setTabs((current) =>
         current.map((item) =>
-          item.path === path ? { ...item, isDirty: false } : item,
+          item.path === targetPath ? { ...item, isDirty: false } : item,
         ),
       )
     } catch (requestError) {

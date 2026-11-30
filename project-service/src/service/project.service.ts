@@ -7,6 +7,7 @@ import {
   createService,
   deletePod,
   deleteService,
+  isPodAlive,
   isPodRunning,
 } from "./kubernetes.service.js";
 import { recordActivity } from "./activity.service.js";
@@ -46,19 +47,24 @@ export async function launchProject(projectId: string, userId: string) {
       throw new AppError(404, "Project not found");
     }
 
-    if (ownedProject.status === "running") {
-      const podName = `nextjs-pod-${ownedProject._id.toString()}`;
-      const running = await isPodRunning(podName);
-      if (running) {
-        return ownedProject;
+    const podName = `nextjs-pod-${ownedProject._id.toString()}`;
+    const alive = await isPodAlive(podName);
+
+    if (alive) {
+      await recordActivity(ownedProject._id.toString());
+      if (ownedProject.status !== "running") {
+        ownedProject.status = "running";
+        ownedProject.runtimeId = ownedProject._id.toString();
+        ownedProject.previewUrl = `http://${ownedProject._id.toString()}.preview.localhost`;
+        await ownedProject.save();
       }
-      // Pod was killed or missing: relaunch it
-      ownedProject.status = "launching";
-      await ownedProject.save();
-      project = ownedProject;
-    } else {
-      throw new AppError(409, "Project launch is already in progress");
+      return ownedProject;
     }
+
+    // Pod was killed or missing: relaunch it
+    ownedProject.status = "launching";
+    await ownedProject.save();
+    project = ownedProject;
   }
 
   const runtimeId = project._id.toString();

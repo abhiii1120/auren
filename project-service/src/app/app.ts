@@ -1,15 +1,13 @@
 import express, { type NextFunction, type Request, type Response } from "express";
 import morgan from "morgan";
 import router from "../routes/index.routes.js";
-import {createProxyMiddleware} from 'http-proxy-middleware';
+import {createProxyMiddleware, fixRequestBody} from 'http-proxy-middleware';
 import { onPreviewReaped, recordActivity } from "../service/activity.service.js";
 import { errorHandler } from "../middlewares/error.middleware.js";
 
 export function createApp() {
   let app = express();
 
-  app.use(express.json());
-  app.use(express.urlencoded({ extended: true }));
   app.use(morgan("dev"));
 
   /** Cached proxy middleware per preview id, keyed by `uniqueId`. */
@@ -41,6 +39,9 @@ export function createApp() {
       changeOrigin:true,
       pathRewrite:{
         '^/':'/'
+      },
+      on: {
+        proxyReq: fixRequestBody
       }
     })
 
@@ -62,6 +63,9 @@ export function createApp() {
       changeOrigin:true,
       pathRewrite:{
         '^/':'/'
+      },
+      on: {
+        proxyReq: fixRequestBody
       }
     })
 
@@ -106,6 +110,9 @@ export function createApp() {
     }
     return getProxy(uniqueId)(req,res,next);
   })
+
+  app.use(express.json());
+  app.use(express.urlencoded({ extended: true }));
 
   app.use("/api/projects", router);
 

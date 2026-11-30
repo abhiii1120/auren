@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useRef } from "react";
 import { Editor } from "@monaco-editor/react";
 import { languageForPath } from "@/shared/utils/fileTree";
 import { FileCode2, FileJson2, FileText, Save, X } from "lucide-react";
@@ -142,15 +142,36 @@ export function CodeEditorPane({
   isSaving,
 }) {
   const activeTab = tabs.find((tab) => tab.path === activePath);
-  const saveActive = useEffectEvent(() => {
-    if (activePath && activeTab) onSave(activeTab.path);
+  const onSaveRef = useRef(onSave);
+  const activePathRef = useRef(activePath);
+
+  useEffect(() => {
+    onSaveRef.current = onSave;
+    activePathRef.current = activePath;
   });
+
+  function handleEditorDidMount(editor, monaco) {
+    // Intercept Ctrl+S / Cmd+S directly within Monaco Editor
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
+      if (activePathRef.current) {
+        onSaveRef.current?.(activePathRef.current);
+      }
+    });
+
+    // Intercept Ctrl+L / Cmd+L directly within Monaco Editor
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyL, () => {
+      const textarea = document.querySelector("textarea");
+      textarea?.focus();
+    });
+  }
 
   useEffect(() => {
     function handleKeyDown(event) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
         event.preventDefault();
-        saveActive();
+        if (activePathRef.current) {
+          onSaveRef.current?.(activePathRef.current);
+        }
       }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "l") {
         event.preventDefault();
@@ -236,7 +257,7 @@ export function CodeEditorPane({
                 } disabled:opacity-40 disabled:cursor-not-allowed`}
                 type="button"
                 onClick={() => onSave(activeTab.path)}
-                disabled={isSaving || !activeTab.isDirty}
+                disabled={isSaving}
                 aria-label="Save file"
                 title="Save file (Ctrl+S)"
               >
@@ -258,6 +279,7 @@ export function CodeEditorPane({
             value={activeTab.content}
             theme="loveable-dark"
             beforeMount={handleEditorWillMount}
+            onMount={handleEditorDidMount}
             onChange={(value) => onChange(activeTab.path, value || "")}
             options={{
               automaticLayout: true,
