@@ -142,7 +142,13 @@ export const useChat = (projectId) => {
               );
             },
           }),
-        );
+        ).then((action) => {
+          const finalConvId =
+            action.payload?.conversationId || action.meta?.arg?.conversationId;
+          if (finalConvId && !finalConvId.startsWith("local-")) {
+            dispatch(fetchMessages(finalConvId));
+          }
+        });
       } else {
         dispatch(
           updateStreamingMessage({

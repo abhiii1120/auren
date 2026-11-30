@@ -26,11 +26,15 @@ export function WorkspacePage() {
     ? location.state.project
     : null
   const [project, setProject] = useState(initialProject)
-  const [isStarting, setIsStarting] = useState(!initialProject?.runtimeId)
+  const [isStarting, setIsStarting] = useState(true)
   const [startupError, setStartupError] = useState('')
   const [filePaths, setFilePaths] = useState([])
   const [fileError, setFileError] = useState('')
   const [tabs, setTabs] = useState([])
+  const tabsRef = useRef(tabs)
+  useEffect(() => {
+    tabsRef.current = tabs
+  }, [tabs])
   const [activePath, setActivePath] = useState(null)
   const [isSaving, setIsSaving] = useState(false)
   const [mode, setMode] = useState('code')
@@ -47,24 +51,6 @@ export function WorkspacePage() {
       return projects.find((item) => entityId(item) === projectId)
     }
 
-    async function waitForRunningProject(currentProject) {
-      let latestProject = currentProject
-
-      for (let attempt = 0; attempt < 60; attempt += 1) {
-        if (latestProject?.runtimeId) return latestProject
-        if (latestProject?.status === 'failed') {
-          throw new Error('The project runtime failed to start.')
-        }
-
-        await wait(2000)
-        const projects = await projectsApi.list()
-        latestProject = projects.find((item) => entityId(item) === projectId)
-        if (active && latestProject) setProject(latestProject)
-      }
-
-      throw new Error('The project runtime took too long to start.')
-    }
-
     async function prepareWorkspace() {
       setStartupError('')
       setIsStarting(true)
@@ -74,20 +60,44 @@ export function WorkspacePage() {
         if (!currentProject) throw new Error('Project not found.')
         if (active) setProject(currentProject)
 
-        if (!currentProject.runtimeId) {
-          if (['created', 'failed'].includes(currentProject.status)) {
-            launchPromise.current ??= projectsApi.launch(projectId)
-            currentProject = await launchPromise.current
-          } else {
-            currentProject = await waitForRunningProject(currentProject)
+        // Ensure the pod is running in Kubernetes
+        launchPromise.current ??= projectsApi.launch(projectId)
+        currentProject = await launchPromise.current
+        if (active) setProject(currentProject)
+
+        const currentRuntimeId = currentProject.runtimeId || entityId(currentProject)
+        if (!currentRuntimeId) {
+          throw new Error('Project runtime could not be assigned.')
+        }
+
+        // Poll until the pod is ready and the file-server container responds
+        let ready = false
+        let treePaths = []
+        for (let attempt = 0; attempt < 60; attempt += 1) {
+          if (!active) return
+          try {
+            treePaths = await filesApi.tree(currentRuntimeId)
+            ready = true
+            break
+          } catch (treeError) {
+            await wait(2000)
           }
         }
 
-        if (active) setProject(currentProject)
+        if (!ready) {
+          throw new Error('The project environment took too long to become ready. Please retry.')
+        }
+
+        if (active) {
+          setFilePaths(treePaths)
+          setProject(currentProject)
+          setIsStarting(false)
+        }
       } catch (requestError) {
-        if (active) setStartupError(requestError.message)
-      } finally {
-        if (active) setIsStarting(false)
+        if (active) {
+          setStartupError(requestError.message || 'Failed to start workspace.')
+          setIsStarting(false)
+        }
       }
     }
 
@@ -98,7 +108,7 @@ export function WorkspacePage() {
   }, [initialProject, projectId])
 
   useEffect(() => {
-    if (!runtimeId) return undefined
+    if (!runtimeId || isStarting) return undefined
     let active = true
 
     filesApi
@@ -113,7 +123,7 @@ export function WorkspacePage() {
     return () => {
       active = false
     }
-  }, [runtimeId])
+  }, [runtimeId, isStarting])
 
   async function refreshFiles() {
     if (!runtimeId) return
@@ -150,16 +160,19 @@ export function WorkspacePage() {
   }
 
   async function saveFile(path) {
-    const tab = tabs.find((item) => item.path === path)
-    if (!tab || !runtimeId || !tab.isDirty) return
+    const targetPath = path || activePath
+    if (!targetPath || !runtimeId) return
+
+    const tab = tabsRef.current.find((item) => item.path === targetPath)
+    if (!tab) return
 
     setIsSaving(true)
     setFileError('')
     try {
-      await filesApi.update(runtimeId, { [path]: tab.content })
+      await filesApi.update(runtimeId, { [targetPath]: tab.content })
       setTabs((current) =>
         current.map((item) =>
-          item.path === path ? { ...item, isDirty: false } : item,
+          item.path === targetPath ? { ...item, isDirty: false } : item,
         ),
       )
     } catch (requestError) {
@@ -210,11 +223,19 @@ export function WorkspacePage() {
 
   if (isStarting) {
     return (
-      <main className="grid min-h-svh place-items-center bg-[#111116] text-white">
-        <div className="text-center">
-          <LoaderCircle className="mx-auto mb-5 size-7 animate-spin text-cyan-400" />
-          <p className="text-sm font-extrabold">Starting {project?.title || 'your workspace'}</p>
-          <p className="mt-2 text-xs font-medium text-zinc-600">Provisioning the project runtime</p>
+      <main className="grid min-h-svh place-items-center bg-[#0d0d11] text-white">
+        <div className="flex flex-col items-center justify-center p-8 max-w-sm text-center">
+          <LoaderCircle className="mb-5 size-8 animate-spin text-cyan-400" />
+          <h2 className="text-base font-bold text-zinc-100">
+            Starting {project?.title || 'workspace'}...
+          </h2>
+          <p className="mt-2 text-xs font-medium text-zinc-400">
+            Waiting for project container & file server to become ready
+          </p>
+          <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-[11px] text-zinc-400 backdrop-blur-md">
+            <span className="size-2 rounded-full bg-cyan-400 animate-pulse" />
+            <span>Provisioning pod (~15-30s)</span>
+          </div>
         </div>
       </main>
     )
@@ -266,6 +287,7 @@ export function WorkspacePage() {
                   onRefresh={refreshFiles}
                   onRelocate={relocateOpenPaths}
                   onRemove={removeOpenPaths}
+                  projectName={project?.title || "loveable"}
                 />
               )}
               <CodeEditorPane

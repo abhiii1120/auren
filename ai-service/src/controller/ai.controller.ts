@@ -187,35 +187,47 @@ export async function handleMessageController(
       if (mode === "messages") {
         const [token, metadata] = data;
 
-        res.write(`data: ${token.text}\n\n`);
+        if (token.text && !(token instanceof ToolMessage)) {
+          // Break token.text into individual words while preserving all whitespace and markdown newlines
+          const tokens = token.text.split(/(\s+)/);
+          for (let i = 0; i < tokens.length; i += 2) {
+            const word = tokens[i] || "";
+            const space = tokens[i + 1] || "";
+            const chunk = word + space;
+            if (!chunk) continue;
+
+            res.write(
+              `data: ${JSON.stringify({ type: "token", text: chunk })}\n\n`,
+            );
+            if (word.trim()) {
+              await new Promise((resolve) => setTimeout(resolve, 20));
+            }
+          }
+        }
       } else if (mode === "values") {
         const currentStateMessages = data.messages;
 
         const newMessage = currentStateMessages.at(-1);
 
         if (
-          newMessage instanceof AIMessage ||
-          newMessage instanceof AIMessageChunk
+          newMessage instanceof AIMessageChunk ||
+          newMessage instanceof AIMessage
         ) {
-          const content =
-            typeof newMessage.content === "string"
-              ? newMessage.content
-              : (newMessage as any).text || "";
-
-          const toolCalls =
-            newMessage.tool_calls?.map((toolCall) => {
-              return {
-                id: toolCall.id || "",
-                name: toolCall.name || "",
-                arguments: toolCall.args || {},
-              };
-            }) || [];
-
           await MessageModel.create({
             conversationId: conversation.id,
             author: "ai",
-            content,
-            toolCalls,
+            content:
+              typeof newMessage.content === "string"
+                ? newMessage.content
+                : newMessage.text || "",
+            toolCalls:
+              newMessage.tool_calls?.map((toolCall) => {
+                return {
+                  id: toolCall.id || "",
+                  name: toolCall.name || "",
+                  arguments: toolCall.args || {},
+                };
+              }) || [],
           });
         } else if (newMessage instanceof ToolMessage) {
           await MessageModel.create({
@@ -227,6 +239,8 @@ export async function handleMessageController(
         }
       }
     }
+
+    res.write(`data: ${JSON.stringify({ type: "done" })}\n\n`);
     res.end();
   } catch (error) {
     if (res.headersSent) {

@@ -229,3 +229,41 @@ export async function deleteService(serviceName:string){
         throw error
     }
 }
+
+/**
+ * Checks if a pod exists and is alive (Pending or Running, and not terminating).
+ *
+ * @param podName Name of the pod in the default namespace
+ */
+export async function isPodAlive(podName: string): Promise<boolean> {
+  try {
+    const response = await k8sApi.readNamespacedPod({
+      namespace: "default",
+      name: podName,
+    });
+    if (response?.metadata?.deletionTimestamp) {
+      return false;
+    }
+    const phase = response?.status?.phase;
+    return phase === "Running" || phase === "Pending";
+  } catch (error) {
+    return false;
+  }
+}
+
+/**
+ * Checks if a pod exists and is in the 'Running' phase.
+ *
+ * @param podName Name of the pod in the default namespace
+ */
+export async function isPodRunning(podName: string): Promise<boolean> {
+  try {
+    const response = await k8sApi.readNamespacedPod({
+      namespace: "default",
+      name: podName,
+    });
+    return response?.status?.phase === "Running";
+  } catch (error) {
+    return false;
+  }
+}
