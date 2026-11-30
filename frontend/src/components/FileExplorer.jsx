@@ -264,6 +264,8 @@ function CreatingRowNode({ node, style, onSubmit, onCancel }) {
   const [currentName, setCurrentName] = useState("");
   const inputRef = useRef(null);
   const isFolder = node.data.type === "folder";
+  const trimmed = currentName.trim();
+  const isTaken = trimmed ? node.data.checkCreateTaken?.(trimmed) : false;
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -274,8 +276,12 @@ function CreatingRowNode({ node, style, onSubmit, onCancel }) {
       event.preventDefault();
       event.stopPropagation();
       const val = inputRef.current?.value.trim();
-      if (val) onSubmit(val);
-      else onCancel();
+      if (!val) {
+        onCancel();
+        return;
+      }
+      if (isTaken) return;
+      onSubmit(val);
     } else if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -311,27 +317,44 @@ function CreatingRowNode({ node, style, onSubmit, onCancel }) {
         ? getFolderIcon(currentName || "folder", true)
         : getFileIcon(currentName || "file")}
 
-      <input
-        ref={inputRef}
-        type="text"
-        value={currentName}
-        onChange={(e) => setCurrentName(e.target.value)}
-        className="h-5 flex-1 min-w-0 bg-[#1e1e1e] text-white text-[12px] px-1.5 py-0 border border-[#007fd4] outline-none rounded-[2px] font-sans selection:bg-[#04395e] shadow-inner"
-        placeholder=""
-        onKeyDown={handleKeyDown}
-        onBlur={() => {
-          const val = inputRef.current?.value.trim();
-          if (val) onSubmit(val);
-          else onCancel();
-        }}
-        onClick={(e) => e.stopPropagation()}
-      />
+      <div className="relative flex-1 min-w-0">
+        <input
+          ref={inputRef}
+          type="text"
+          value={currentName}
+          onChange={(e) => setCurrentName(e.target.value)}
+          className={`h-5 w-full bg-[#1e1e1e] text-white text-[12px] px-1.5 py-0 border outline-none rounded-[2px] font-sans selection:bg-[#04395e] shadow-inner ${
+            isTaken
+              ? "border-red-500 focus:border-red-500"
+              : "border-[#007fd4] focus:border-[#007fd4]"
+          }`}
+          placeholder=""
+          onKeyDown={handleKeyDown}
+          onBlur={() => {
+            const val = inputRef.current?.value.trim();
+            if (val && !isTaken) onSubmit(val);
+            else onCancel();
+          }}
+          onClick={(e) => e.stopPropagation()}
+        />
+        {isTaken && (
+          <div className="absolute left-0 top-full z-50 mt-1 max-w-xs rounded border border-red-500/60 bg-[#401212] px-2 py-1 text-[11px] font-medium text-red-100 shadow-2xl pointer-events-none whitespace-normal leading-tight">
+            A file or folder &apos;{trimmed}&apos; already exists at this location.
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
-function InlineRenameInput({ defaultValue, isFolder, onSubmit, onCancel }) {
+function InlineRenameInput({ defaultValue, isFolder, checkTaken, onSubmit, onCancel }) {
+  const [currentVal, setCurrentVal] = useState(defaultValue);
   const inputRef = useRef(null);
+  const trimmed = currentVal.trim();
+  const isTaken =
+    trimmed && trimmed.toLowerCase() !== defaultValue.toLowerCase()
+      ? checkTaken?.(trimmed)
+      : false;
 
   useEffect(() => {
     const el = inputRef.current;
@@ -352,11 +375,12 @@ function InlineRenameInput({ defaultValue, isFolder, onSubmit, onCancel }) {
       event.preventDefault();
       event.stopPropagation();
       const val = inputRef.current?.value.trim();
-      if (val && val !== defaultValue) {
-        onSubmit(val);
-      } else {
+      if (!val || val === defaultValue) {
         onCancel();
+        return;
       }
+      if (isTaken) return;
+      onSubmit(val);
     } else if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -365,22 +389,34 @@ function InlineRenameInput({ defaultValue, isFolder, onSubmit, onCancel }) {
   }
 
   return (
-    <input
-      ref={inputRef}
-      defaultValue={defaultValue}
-      type="text"
-      className="h-5 flex-1 min-w-0 bg-[#1e1e1e] text-white text-[12.5px] px-1.5 py-0 border border-[#007fd4] outline-none rounded-[2px] font-sans selection:bg-[#04395e] shadow-inner"
-      onKeyDown={handleKeyDown}
-      onBlur={() => {
-        const val = inputRef.current?.value.trim();
-        if (val && val !== defaultValue) {
-          onSubmit(val);
-        } else {
-          onCancel();
-        }
-      }}
-      onClick={(e) => e.stopPropagation()}
-    />
+    <div className="relative flex-1 min-w-0">
+      <input
+        ref={inputRef}
+        value={currentVal}
+        onChange={(e) => setCurrentVal(e.target.value)}
+        type="text"
+        className={`h-5 w-full bg-[#1e1e1e] text-white text-[12.5px] px-1.5 py-0 border outline-none rounded-[2px] font-sans selection:bg-[#04395e] shadow-inner ${
+          isTaken
+            ? "border-red-500 focus:border-red-500"
+            : "border-[#007fd4] focus:border-[#007fd4]"
+        }`}
+        onKeyDown={handleKeyDown}
+        onBlur={() => {
+          const val = inputRef.current?.value.trim();
+          if (val && val !== defaultValue && !isTaken) {
+            onSubmit(val);
+          } else {
+            onCancel();
+          }
+        }}
+        onClick={(e) => e.stopPropagation()}
+      />
+      {isTaken && (
+        <div className="absolute left-0 top-full z-50 mt-1 max-w-xs rounded border border-red-500/60 bg-[#401212] px-2 py-1 text-[11px] font-medium text-red-100 shadow-2xl pointer-events-none whitespace-normal leading-tight">
+          A file or folder &apos;{trimmed}&apos; already exists at this location.
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -462,6 +498,7 @@ function FileNode({ node, style, dragHandle }) {
         <InlineRenameInput
           defaultValue={node.data.name}
           isFolder={isFolder}
+          checkTaken={node.data.checkRenameTaken}
           onSubmit={node.data.onRenameSubmit}
           onCancel={node.data.onRenameCancel}
         />
@@ -527,6 +564,12 @@ export function FileExplorer({
   const moreMenuRef = useRef(null);
   const [error, setError] = useState("");
   const [isMutating, setIsMutating] = useState(false);
+
+  useEffect(() => {
+    if (!error) return undefined;
+    const timer = setTimeout(() => setError(""), 6000);
+    return () => clearTimeout(timer);
+  }, [error]);
 
   useEffect(() => {
     if (!moreMenuOpen) return;
@@ -618,6 +661,14 @@ export function FileExplorer({
     }
   }
 
+  function isPathTaken(targetPath) {
+    const normalized = targetPath.toLowerCase().replace(/\/+$/, "");
+    return filePaths.some((path) => {
+      const lower = path.toLowerCase();
+      return lower === normalized || lower.startsWith(`${normalized}/`);
+    });
+  }
+
   async function handleCreatingSubmit(name) {
     if (!creatingItem) return;
     const cleanName = name.trim();
@@ -629,6 +680,12 @@ export function FileExplorer({
 
     const parentDir = creatingItem.parent || "/";
     const newPath = joinFilePath(parentDir, cleanName);
+
+    if (isPathTaken(newPath)) {
+      setError(`A file or folder "${cleanName}" already exists at this location.`);
+      setCreatingItem(null);
+      return;
+    }
 
     setError("");
     setIsMutating(true);
@@ -650,7 +707,11 @@ export function FileExplorer({
         }, 50);
       }
     } catch (requestError) {
-      setError(requestError.message);
+      const msg =
+        requestError?.response?.data?.message ||
+        requestError?.message ||
+        "Failed to create item.";
+      setError(msg);
     } finally {
       setIsMutating(false);
     }
@@ -678,6 +739,14 @@ export function FileExplorer({
     const destination = joinFilePath(parentPath(nodeData.id), cleanName);
     if (destination === nodeData.id) return;
 
+    if (
+      destination.toLowerCase() !== nodeData.id.toLowerCase() &&
+      isPathTaken(destination)
+    ) {
+      setError(`A file or folder "${cleanName}" already exists at this location.`);
+      return;
+    }
+
     setError("");
     setIsMutating(true);
     try {
@@ -685,7 +754,11 @@ export function FileExplorer({
       onRelocate(nodeData.id, destination);
       await onRefresh();
     } catch (requestError) {
-      setError(requestError.message);
+      const msg =
+        requestError?.response?.data?.message ||
+        requestError?.message ||
+        "Failed to rename item.";
+      setError(msg);
     } finally {
       setIsMutating(false);
     }
@@ -770,6 +843,15 @@ export function FileExplorer({
       onRename: startRename,
       onRenameSubmit: (newName) => handleRenameSubmit(node, newName),
       onRenameCancel: () => setEditingNodeId(null),
+      checkRenameTaken: (newName) => {
+        const dest = joinFilePath(parentPath(node.id), newName);
+        return isPathTaken(dest);
+      },
+      checkCreateTaken: (newName) => {
+        const parentDir = creatingItem?.parent || "/";
+        const dest = joinFilePath(parentDir, newName);
+        return isPathTaken(dest);
+      },
       onDelete: deleteNode,
       onContextMenu: handleContextMenu,
       onCreatingSubmit: handleCreatingSubmit,
@@ -866,9 +948,17 @@ export function FileExplorer({
       </label>
 
       {error && (
-        <p className="mx-2.5 mb-2 rounded bg-red-500/10 px-2 py-1.5 text-[10px] font-semibold text-red-300">
-          {error}
-        </p>
+        <div className="mx-2.5 mb-2 flex items-start justify-between rounded bg-red-500/10 p-2 text-[11px] font-medium text-red-300 border border-red-500/20 animate-in fade-in duration-100">
+          <span className="flex-1 leading-snug">{error}</span>
+          <button
+            type="button"
+            className="ml-2 text-red-400 hover:text-white cursor-pointer shrink-0"
+            onClick={() => setError("")}
+            title="Dismiss"
+          >
+            <X className="size-3" />
+          </button>
+        </div>
       )}
 
       <div

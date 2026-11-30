@@ -60,6 +60,14 @@ export async function writeFiles(
         throw new HttpError(400, `Content for ${filename} must be a string`);
       }
       const absolute = toAbsolutePath(filename);
+      try {
+        const stat = await fs.stat(absolute);
+        if (stat.isDirectory()) {
+          throw new HttpError(409, `A directory named "${filename}" already exists.`);
+        }
+      } catch (err: any) {
+        if (err.statusCode) throw err;
+      }
       await fs.mkdir(path.dirname(absolute), { recursive: true });
       await fs.writeFile(absolute, content, "utf8");
     }),
