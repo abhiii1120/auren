@@ -555,6 +555,8 @@ export function FileExplorer({
   const treeRef = useRef(null);
   const [dimensions, setDimensions] = useState({ width: 260, height: 400 });
   const [searchTerm, setSearchTerm] = useState("");
+  const [showFilter, setShowFilter] = useState(false);
+  const filterInputRef = useRef(null);
   const [selectedNode, setSelectedNode] = useState(null);
   const [editingNodeId, setEditingNodeId] = useState(null);
   const [creatingItem, setCreatingItem] = useState(null);
@@ -920,32 +922,54 @@ export function FileExplorer({
               >
                 <span>New Folder</span>
               </button>
+              <div className="my-1 border-b border-[#3c3c3c]" />
+              <button
+                type="button"
+                className="flex w-full items-center justify-between gap-2 rounded-[3px] px-2.5 py-1.5 text-left transition-colors hover:bg-[#04395e] hover:text-white cursor-pointer"
+                onClick={() => {
+                  setMoreMenuOpen(false);
+                  setShowFilter(true);
+                  setTimeout(() => filterInputRef.current?.focus(), 50);
+                }}
+              >
+                <span>Filter Files</span>
+              </button>
             </div>
           )}
         </div>
       </div>
 
-      <label className="relative mx-2.5 my-2 block shrink-0">
-        <Search className="absolute top-2 left-2 size-3.5 text-zinc-600" />
-        <input
-          className="h-8 w-full rounded border border-white/8 bg-[#111116] pr-8 pl-7 text-xs font-semibold text-zinc-300 outline-none placeholder:text-zinc-600 focus:border-cyan-500/70"
-          value={searchTerm}
-          onChange={(event) => setSearchTerm(event.target.value)}
-          placeholder="Filter files"
-          aria-label="Filter files"
-        />
-        {searchTerm && (
+      {(showFilter || Boolean(searchTerm)) && (
+        <label className="relative mx-2.5 my-2 block shrink-0 animate-in fade-in duration-150">
+          <Search className="absolute top-2 left-2 size-3.5 text-zinc-500" />
+          <input
+            ref={filterInputRef}
+            className="h-8 w-full rounded border border-white/8 bg-[#111116] pr-8 pl-7 text-xs font-semibold text-zinc-300 outline-none placeholder:text-zinc-500 focus:border-cyan-500/70"
+            value={searchTerm}
+            onChange={(event) => setSearchTerm(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                setSearchTerm("");
+                setShowFilter(false);
+              }
+            }}
+            placeholder="Filter files"
+            aria-label="Filter files"
+          />
           <button
             type="button"
-            className="absolute top-1.5 right-1.5 grid size-5 place-items-center text-zinc-600 hover:text-white cursor-pointer"
-            onClick={() => setSearchTerm("")}
-            aria-label="Clear filter"
-            title="Clear filter"
+            className="absolute top-1.5 right-1.5 grid size-5 place-items-center text-zinc-500 hover:text-white cursor-pointer"
+            onClick={() => {
+              setSearchTerm("");
+              setShowFilter(false);
+            }}
+            aria-label="Close filter"
+            title="Close filter"
           >
             <X className="size-3" />
           </button>
-        )}
-      </label>
+        </label>
+      )}
 
       {error && (
         <div className="mx-2.5 mb-2 flex items-start justify-between rounded bg-red-500/10 p-2 text-[11px] font-medium text-red-300 border border-red-500/20 animate-in fade-in duration-100">
@@ -963,7 +987,7 @@ export function FileExplorer({
 
       <div
         ref={containerRef}
-        className="relative min-h-0 flex-1 overflow-hidden"
+        className="relative min-h-0 flex-1 overflow-hidden p-2"
       >
         <Tree
           ref={treeRef}
