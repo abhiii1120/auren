@@ -73,7 +73,7 @@ export const AiService = {
         for (const block of blocks) {
           for (const line of block.split("\n")) {
             if (!line.startsWith("data: ")) continue;
-            const raw = line.slice(6).trim();
+            const raw = line.slice(6);
             if (!raw) continue;
 
             try {

@@ -303,33 +303,7 @@ export function ProjectsPage() {
                 {projects.length}
               </span>
             )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveNav("connectors")}
-            className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
-              activeNav === "connectors"
-                ? "bg-white/[0.08] text-white"
-                : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200"
-            }`}
-          >
-            <Share2 className="size-3.5 text-zinc-400" />
-            <span>Connectors</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveNav("automations")}
-            className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
-              activeNav === "automations"
-                ? "bg-white/[0.08] text-white"
-                : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200"
-            }`}
-          >
-            <Clock3 className="size-3.5 text-zinc-400" />
-            <span>Automations</span>
-          </button>
+          </button>       
         </nav>
 
         {/* Search input if toggled */}
@@ -393,24 +367,7 @@ export function ProjectsPage() {
           {/* Mid subtle cyan shimmer */}
           <div className="absolute top-[40%] right-[0%] h-[400px] w-[400px] rounded-full bg-cyan-500/15 blur-[140px]" />
         </div>
-
-        {/* Top Header Center Banner: Connect all your tools -> */}
-        <div className="relative z-10 flex w-full justify-center pt-2">
-          <button
-            type="button"
-            className="group flex items-center gap-2.5 rounded-full border border-white/10 bg-white/[0.04] px-4 py-1.5 text-xs font-medium text-zinc-300 shadow-xl backdrop-blur-xl transition-all hover:border-white/20 hover:bg-white/[0.07] cursor-pointer"
-          >
-            {/* Tool mini badges */}
-            <span className="flex items-center -space-x-1">
-              <span className="size-3.5 rounded-full bg-red-500 border border-[#0a0a0f] flex items-center justify-center text-[7px] text-white">M</span>
-              <span className="size-3.5 rounded-full bg-emerald-500 border border-[#0a0a0f] flex items-center justify-center text-[7px] text-white">S</span>
-              <span className="size-3.5 rounded-full bg-blue-500 border border-[#0a0a0f] flex items-center justify-center text-[7px] text-white">F</span>
-            </span>
-            <span>Connect all your tools</span>
-            <ArrowRight className="size-3 text-zinc-400 transition-transform group-hover:translate-x-0.5" />
-          </button>
-        </div>
-
+    
         {/* Central Hero Section */}
         <div className="relative z-10 mx-auto flex w-full max-w-2xl flex-col items-center justify-center my-auto px-4">
           {/* Heading */}
@@ -505,7 +462,7 @@ export function ProjectsPage() {
               className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-zinc-300 backdrop-blur-md transition-colors hover:border-white/20 hover:bg-white/[0.08] cursor-pointer"
             >
               <ImageIcon className="size-3 text-zinc-400" />
-              <span>Generate image</span>
+              <span>Generate gallery portfolio</span>
             </button>
 
             <button
@@ -518,7 +475,7 @@ export function ProjectsPage() {
               className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-zinc-300 backdrop-blur-md transition-colors hover:border-white/20 hover:bg-white/[0.08] cursor-pointer"
             >
               <Video className="size-3 text-zinc-400" />
-              <span>Generate video</span>
+              <span>Generate video streaming platform</span>
             </button>
           </div>
 

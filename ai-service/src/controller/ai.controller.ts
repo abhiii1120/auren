@@ -187,35 +187,40 @@ export async function handleMessageController(
       if (mode === "messages") {
         const [token, metadata] = data;
 
-        res.write(`data: ${token.text}\n\n`);
+        if (token.text && !(token instanceof ToolMessage)) {
+          // Stream word-by-word with natural pacing
+          const words = token.text.match(/\S+\s*/g);
+          if (words) {
+            for (const word of words) {
+              res.write(`data: ${word}\n\n`);
+              await new Promise((resolve) => setTimeout(resolve, 20));
+            }
+          }
+        }
       } else if (mode === "values") {
         const currentStateMessages = data.messages;
 
         const newMessage = currentStateMessages.at(-1);
 
         if (
-          newMessage instanceof AIMessage ||
-          newMessage instanceof AIMessageChunk
+          newMessage instanceof AIMessageChunk ||
+          newMessage instanceof AIMessage
         ) {
-          const content =
-            typeof newMessage.content === "string"
-              ? newMessage.content
-              : (newMessage as any).text || "";
-
-          const toolCalls =
-            newMessage.tool_calls?.map((toolCall) => {
-              return {
-                id: toolCall.id || "",
-                name: toolCall.name || "",
-                arguments: toolCall.args || {},
-              };
-            }) || [];
-
           await MessageModel.create({
             conversationId: conversation.id,
             author: "ai",
-            content,
-            toolCalls,
+            content:
+              typeof newMessage.content === "string"
+                ? newMessage.content
+                : newMessage.text || "",
+            toolCalls:
+              newMessage.tool_calls?.map((toolCall) => {
+                return {
+                  id: toolCall.id || "",
+                  name: toolCall.name || "",
+                  arguments: toolCall.args || {},
+                };
+              }) || [],
           });
         } else if (newMessage instanceof ToolMessage) {
           await MessageModel.create({
@@ -227,6 +232,7 @@ export async function handleMessageController(
         }
       }
     }
+
     res.end();
   } catch (error) {
     if (res.headersSent) {
