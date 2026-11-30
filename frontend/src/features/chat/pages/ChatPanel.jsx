@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import BorderGlow from "@/components/BorderGlow";
+import LatticeLoader from "./LatticeLoader";
 
 function entityId(entity) {
   return entity?._id || entity?.id;
@@ -540,11 +541,27 @@ export function ChatPanel({ projectId, project }) {
             })}
 
             {isSending && (
-              <div className="flex items-center gap-2 text-zinc-500 text-xs py-2 pl-2">
-                <span className="grid size-6 place-items-center rounded-full bg-cyan-500/10 text-cyan-400">
-                  <Bot className="size-3 animate-pulse" />
-                </span>
-                <span className="animate-pulse text-[11px]">Thinking...</span>
+              <div className="py-2.5 pl-2">
+                <LatticeLoader
+                  status="working"
+                  label="Thinking"
+                  doneLabel="Done in"
+                  errorLabel="Failed after"
+                  pattern="orbit"
+                  grid={3}
+                  shape="round"
+                  doneColor="#22c55e"
+                  errorColor="#ef4444"
+                  cellSize={4}
+                  gap={0}
+                  fontSize={12}
+                  step={90}
+                  idleOpacity={0.15}
+                  glow={false}
+                  glowColor=""
+                  showTimer
+                  color="#f5f5f5"
+                />
               </div>
             )}
           </div>
@@ -585,20 +602,12 @@ export function ChatPanel({ projectId, project }) {
                   handleSubmit();
                 }
               }}
-              placeholder="Ask anything, @ to mention, / for actions"
+              placeholder="Ask Blaze..."
               aria-label="Message prompt"
             />
 
             {/* Bottom Row inside Input Box */}
-            <div className="flex items-center justify-between pt-1">
-              <button
-                type="button"
-                className="grid size-6 place-items-center rounded text-zinc-400 hover:bg-white/5 hover:text-zinc-200 transition-colors cursor-pointer"
-                title="Add attachment"
-              >
-                <Plus className="size-3.5" />
-              </button>
-
+            <div className="flex items-center justify-end pt-1">
               <button
                 type="submit"
                 disabled={!draft.trim() || isSending}
