@@ -82,9 +82,10 @@ function CodeBlock({ children, className }) {
   );
 }
 
-export function ChatPanel({ projectId, project }) {
+export function ChatPanel({ projectId, project, initialPrompt }) {
   const scrollRef = useRef(null);
   const textareaRef = useRef(null);
+  const initialSentRef = useRef(false);
   const [draft, setDraft] = useState("");
   const [showHistory, setShowHistory] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
@@ -108,6 +109,14 @@ export function ChatPanel({ projectId, project }) {
     selectConversation,
     sendMessage,
   } = useChat(projectId);
+
+  // Auto-send initial prompt from project creation page if present
+  useEffect(() => {
+    if (initialPrompt && !initialSentRef.current && activeId && !isSending) {
+      initialSentRef.current = true;
+      sendMessage(initialPrompt);
+    }
+  }, [initialPrompt, activeId, isSending, sendMessage]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({

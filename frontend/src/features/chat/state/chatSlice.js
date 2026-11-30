@@ -34,6 +34,16 @@ let chatSlice = createSlice({
       state.messagesByConversation[conversationId] ||= [];
       state.messagesByConversation[conversationId].push(message);
     },
+    updateStreamingMessage(state, action) {
+      const { conversationId, messageId, content } = action.payload;
+      const list = state.messagesByConversation[conversationId];
+      if (list) {
+        const msg = list.find((m) => m._id === messageId);
+        if (msg) {
+          msg.content = content;
+        }
+      }
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -91,21 +101,31 @@ let chatSlice = createSlice({
 
           const existingMessages =
             state.messagesByConversation[previousConversationId] || [];
+          const filtered = existingMessages.filter((m) => !m.isStreaming);
           state.messagesByConversation[conversationId] = [
-            ...existingMessages,
+            ...filtered,
             ...(messages || []),
           ];
           delete state.messagesByConversation[previousConversationId];
         } else if (targetId) {
           state.messagesByConversation[targetId] ||= [];
-          if (messages?.length) {
-            state.messagesByConversation[targetId].push(...messages);
-          }
+          const filtered = state.messagesByConversation[targetId].filter(
+            (m) => !m.isStreaming,
+          );
+          state.messagesByConversation[targetId] = [
+            ...filtered,
+            ...(messages || []),
+          ];
         }
       })
       .addCase(sendMessage.rejected, (state, action) => {
         state.isSending = false;
         state.error = action.error.message;
+        for (const convId in state.messagesByConversation) {
+          state.messagesByConversation[convId] = state.messagesByConversation[
+            convId
+          ].filter((m) => !m.isStreaming || m.content);
+        }
       })
       .addMatcher(
         (action) =>
@@ -117,6 +137,11 @@ let chatSlice = createSlice({
   },
 });
 
-export const { reset, setActive, addLocalConversation, addLocalMessage } =
-  chatSlice.actions;
+export const {
+  reset,
+  setActive,
+  addLocalConversation,
+  addLocalMessage,
+  updateStreamingMessage,
+} = chatSlice.actions;
 export default chatSlice.reducer;

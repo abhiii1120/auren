@@ -75,8 +75,10 @@ export async function handleMessageController(
 
     // ---- SSE Headers ----
     res.setHeader("Content-Type", "text/event-stream");
-    res.setHeader("Cache-Control", "no-cache");
+    res.setHeader("Cache-Control", "no-cache, no-transform");
     res.setHeader("Connection", "keep-alive");
+    res.setHeader("X-Accel-Buffering", "no");
+    res.flushHeaders?.();
 
     // Save user's incoming message
     await MessageModel.create({
@@ -184,26 +186,8 @@ export async function handleMessageController(
     for await (const [mode, data] of stream) {
       if (mode === "messages") {
         const [token, metadata] = data;
-        // Do NOT stream tool execution results, file dumps, or tool call arguments to the client!
-        const isToolNode = metadata?.langgraph_node === "tools";
-        const isToolMsg =
-          token instanceof ToolMessage ||
-          token._getType?.() === "tool" ||
-          Boolean((token as any).tool_call_id);
-        const hasToolCalls =
-          Array.isArray((token as any).tool_call_chunks) &&
-          (token as any).tool_call_chunks.length > 0;
 
-        // ONLY stream AI assistant conversational text to the user
-        if (
-          !isToolNode &&
-          !isToolMsg &&
-          !hasToolCalls &&
-          token.text &&
-          metadata?.langgraph_node === "agent"
-        ) {
-          res.write(`data: ${token.text}\n\n`);
-        }
+        res.write(`data: ${token.text}\n\n`);
       } else if (mode === "values") {
         const currentStateMessages = data.messages;
 

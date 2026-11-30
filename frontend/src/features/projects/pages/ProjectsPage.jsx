@@ -1,243 +1,540 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from "react";
 import {
+  AppWindow,
   ArrowRight,
-  Blocks,
-  Box,
+  ArrowUp,
+  ChevronDown,
   Clock3,
+  Compass,
   FolderCode,
+  GitFork,
+  Image as ImageIcon,
+  Layers,
+  Layout,
+  LayoutGrid,
+  LoaderCircle,
   LogOut,
+  Mic,
+  PenSquare,
   Plus,
+  Search,
+  Share2,
+  Sparkles,
+  Video,
   X,
-} from 'lucide-react'
-import { Link } from 'react-router'
-import { useDispatch } from 'react-redux'
-import { projectsApi } from '@/shared/service/projectService.js'
-import { Brand } from '@/components/ui/Brand'
-import { useAuth } from '@/features/auth/hooks/useAuth.js'
-import { logout } from '@/features/auth/state/authThunk.js'
+} from "lucide-react";
+import { Link, useNavigate } from "react-router";
+import { useDispatch } from "react-redux";
+import { projectsApi } from "@/shared/service/projectService.js";
+import { useAuth } from "@/features/auth/hooks/useAuth.js";
+import { logout } from "@/features/auth/state/authThunk.js";
 
-const statusStyles = {
-  created: 'bg-zinc-100 text-zinc-600',
-  launching: 'bg-amber-50 text-amber-700',
-  running: 'bg-emerald-50 text-emerald-700',
-  failed: 'bg-red-50 text-red-700',
+function entityId(entity) {
+  return entity?._id || entity?.id;
 }
 
-function projectId(project) {
-  return project._id || project.id
+const PLACEHOLDER_PROMPTS = [
+  "Ask Lovable to create a blog about...",
+  "Ask Lovable to build a portfolio...",
+  "Ask Lovable to create a dashboard...",
+  "Ask Lovable to design an e-commerce store...",
+  "Ask Lovable to build a SaaS landing page...",
+];
+
+function useTypewriter(
+  phrases = PLACEHOLDER_PROMPTS,
+  { typingSpeed = 50, deletingSpeed = 25, pauseDuration = 2200 } = {},
+) {
+  const [displayText, setDisplayText] = useState(phrases[0] || "");
+  const [phraseIndex, setPhraseIndex] = useState(0);
+  const [charIndex, setCharIndex] = useState(phrases[0]?.length || 0);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  useEffect(() => {
+    if (!phrases || phrases.length === 0) return;
+
+    const currentPhrase = phrases[phraseIndex];
+    let timeout;
+
+    if (!isDeleting) {
+      if (charIndex < currentPhrase.length) {
+        timeout = setTimeout(() => {
+          setDisplayText(currentPhrase.slice(0, charIndex + 1));
+          setCharIndex((prev) => prev + 1);
+        }, typingSpeed);
+      } else {
+        timeout = setTimeout(() => {
+          setIsDeleting(true);
+        }, pauseDuration);
+      }
+    } else {
+      const commonPrefix = "Ask Lovable to ";
+      const stopIndex = currentPhrase.startsWith(commonPrefix)
+        ? commonPrefix.length
+        : 0;
+
+      if (charIndex > stopIndex) {
+        timeout = setTimeout(() => {
+          setDisplayText(currentPhrase.slice(0, charIndex - 1));
+          setCharIndex((prev) => prev - 1);
+        }, deletingSpeed);
+      } else {
+        setIsDeleting(false);
+        const nextIndex = (phraseIndex + 1) % phrases.length;
+        setPhraseIndex(nextIndex);
+        setCharIndex(stopIndex);
+      }
+    }
+
+    return () => clearTimeout(timeout);
+  }, [
+    charIndex,
+    isDeleting,
+    phraseIndex,
+    phrases,
+    typingSpeed,
+    deletingSpeed,
+    pauseDuration,
+  ]);
+
+  return displayText;
 }
 
-function formatDate(value) {
-  if (!value) return 'Just now'
-  return new Intl.DateTimeFormat(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(new Date(value))
+function generateProjectTitle(prompt) {
+  if (!prompt || !prompt.trim()) return "New Project";
+  const text = prompt.trim();
+  // Strip common leading request prefixes
+  const cleaned = text
+    .replace(
+      /^(can you|please|i want to|i want a|create a|create|build a|build|make a|make|generate a|generate|design a|design)\s+/i,
+      "",
+    )
+    .replace(/^(a|an|the)\s+/i, "");
+
+  const words = cleaned.split(/\s+/).slice(0, 4).join(" ");
+  const title = words.replace(/\b\w/g, (c) => c.toUpperCase());
+  return title.length > 28 ? `${title.slice(0, 25)}...` : title || "New Project";
 }
 
 export function ProjectsPage() {
-  const { user } = useAuth()
-  const dispatch = useDispatch()
+  const { user } = useAuth();
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
 
-  const [projects, setProjects] = useState([])
-  const [isLoading, setIsLoading] = useState(true)
-  const [isCreateOpen, setIsCreateOpen] = useState(false)
-  const [isCreating, setIsCreating] = useState(false)
-  const [error, setError] = useState('')
+  const [projects, setProjects] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isCreating, setIsCreating] = useState(false);
+  const [error, setError] = useState("");
+  const [prompt, setPrompt] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showSearch, setShowSearch] = useState(false);
+  const [showUserMenu, setShowUserMenu] = useState(false);
+  const [activeNav, setActiveNav] = useState("new");
+
+  const textareaRef = useRef(null);
+  const dynamicPlaceholder = useTypewriter(PLACEHOLDER_PROMPTS);
+
+  const firstName = user?.name
+    ? user.name.trim().split(" ")[0]
+    : user?.username || "there";
+
+  const userInitial = (user?.name || user?.username || "A")
+    .charAt(0)
+    .toUpperCase();
 
   useEffect(() => {
-    let active = true
+    let active = true;
 
     projectsApi
       .list()
       .then((items) => {
-        if (active) setProjects(items || [])
+        if (active) setProjects(items || []);
       })
       .catch((requestError) => {
-        if (active) setError(requestError.message)
+        if (active) setError(requestError.message);
       })
       .finally(() => {
-        if (active) setIsLoading(false)
-      })
+        if (active) setIsLoading(false);
+      });
 
     return () => {
-      active = false
-    }
-  }, [])
+      active = false;
+    };
+  }, []);
 
-  async function createProject(event) {
-    event.preventDefault()
-    setError('')
-    setIsCreating(true)
-    const form = new FormData(event.currentTarget)
+  async function handleStartProject(rawPrompt) {
+    const text = (rawPrompt ?? prompt).trim();
+    if (!text || isCreating) return;
+
+    setError("");
+    setIsCreating(true);
 
     try {
-      const project = await projectsApi.create(form.get('title'))
-      if (project) {
-        setProjects((current) => [project, ...current])
+      const title = generateProjectTitle(text);
+      const newProject = await projectsApi.create(title);
+
+      if (newProject) {
+        navigate(`/projects/${entityId(newProject)}`, {
+          state: {
+            project: newProject,
+            initialPrompt: text,
+          },
+        });
       }
-      setIsCreateOpen(false)
     } catch (requestError) {
-      setError(requestError.message)
-    } finally {
-      setIsCreating(false)
+      setError(requestError.message || "Failed to create project");
+      setIsCreating(false);
+    }
+  }
+
+  function handleKeyDown(event) {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      handleStartProject();
     }
   }
 
   function handleLogout() {
-    dispatch(logout())
+    dispatch(logout());
   }
 
+  const filteredProjects = projects.filter((p) =>
+    p.title?.toLowerCase().includes(searchQuery.toLowerCase()),
+  );
+
   return (
-    <main className="project-page min-h-svh bg-[#f5f6f8] text-zinc-950">
-      <header className="border-b border-zinc-200 bg-white">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 sm:px-8">
-          <Brand compact monochrome />
-          <div className="flex items-center gap-3">
-            <div className="hidden text-right sm:block">
-              <p className="text-xs font-extrabold text-zinc-800">{user?.name}</p>
-              <p className="text-[11px] font-medium text-zinc-400">{user?.email}</p>
+    <div className="flex h-screen w-screen overflow-hidden bg-[#08080b] font-sans text-white select-none">
+      {/* 1. Left Sidebar */}
+      <aside className="flex h-full w-64 shrink-0 flex-col border-r border-white/[0.06] bg-[#0a0a0f] p-3">
+        {/* Top Header / Workspace Selector */}
+        <div className="relative mb-2">
+          {/* Lovable Heart Logo */}
+          <div className="mb-4 flex items-center px-1">
+            <div className="flex size-7 items-center justify-center rounded-lg bg-gradient-to-tr from-[#ec4899] via-[#c026d3] to-[#3b82f6] shadow-[0_0_12px_rgba(236,72,153,0.4)]">
+              <span className="text-sm font-bold text-white">♥</span>
             </div>
-            <span className="grid size-9 place-items-center rounded-full bg-cyan-50 text-sm font-extrabold text-cyan-700">
-              {user?.name?.charAt(0).toUpperCase()}
+          </div>
+
+          {/* User Workspace Button */}
+          <button
+            type="button"
+            onClick={() => setShowUserMenu((prev) => !prev)}
+            className="flex w-full items-center gap-2.5 rounded-xl border border-white/5 bg-white/[0.03] px-2.5 py-2 text-left text-xs transition-colors hover:bg-white/[0.06] cursor-pointer"
+          >
+            <span className="grid size-6 place-items-center rounded bg-blue-600 text-[11px] font-bold text-white shrink-0">
+              {userInitial}
             </span>
-            <button
-              className="grid size-9 place-items-center rounded-md border border-zinc-200 text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900 cursor-pointer"
-              type="button"
-              onClick={handleLogout}
-              aria-label="Sign out"
-              title="Sign out"
-            >
-              <LogOut className="size-4" />
-            </button>
+            <span className="min-w-0 flex-1 truncate font-medium text-zinc-200">
+              {firstName}&apos;s Lovable
+            </span>
+            <ChevronDown className="size-3.5 text-zinc-400 shrink-0" />
+          </button>
+
+          {/* User Dropdown Menu */}
+          {showUserMenu && (
+            <div className="absolute top-full left-0 z-50 mt-1.5 w-full rounded-xl border border-white/10 bg-[#14141c] p-1.5 shadow-2xl backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150">
+              <div className="border-b border-white/5 px-2.5 py-2">
+                <p className="truncate text-xs font-semibold text-white">
+                  {user?.name || user?.username}
+                </p>
+                <p className="truncate text-[10px] text-zinc-400">
+                  {user?.email}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="mt-1 flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+              >
+                <LogOut className="size-3.5" />
+                <span>Sign out</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Primary Navigation */}
+        <nav className="space-y-0.5 pt-1 text-xs">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveNav("new");
+              textareaRef.current?.focus();
+            }}
+            className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
+              activeNav === "new"
+                ? "bg-white/[0.08] text-white shadow-sm"
+                : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200"
+            }`}
+          >
+            <PenSquare className="size-3.5 text-zinc-300" />
+            <span>New</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveNav("search");
+              setShowSearch((prev) => !prev);
+            }}
+            className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
+              activeNav === "search" || showSearch
+                ? "bg-white/[0.08] text-white"
+                : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200"
+            }`}
+          >
+            <Search className="size-3.5 text-zinc-400" />
+            <span>Search</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveNav("projects")}
+            className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
+              activeNav === "projects"
+                ? "bg-white/[0.08] text-white"
+                : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200"
+            }`}
+          >
+            <LayoutGrid className="size-3.5 text-zinc-400" />
+            <span className="flex-1 text-left">Projects</span>
+            {projects.length > 0 && (
+              <span className="rounded bg-white/5 px-1.5 py-0.2 text-[10px] text-zinc-400">
+                {projects.length}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveNav("connectors")}
+            className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
+              activeNav === "connectors"
+                ? "bg-white/[0.08] text-white"
+                : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200"
+            }`}
+          >
+            <Share2 className="size-3.5 text-zinc-400" />
+            <span>Connectors</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveNav("automations")}
+            className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
+              activeNav === "automations"
+                ? "bg-white/[0.08] text-white"
+                : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200"
+            }`}
+          >
+            <Clock3 className="size-3.5 text-zinc-400" />
+            <span>Automations</span>
+          </button>
+        </nav>
+
+        {/* Search input if toggled */}
+        {showSearch && (
+          <div className="mt-2 px-1 animate-in fade-in duration-150">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Filter projects..."
+              className="w-full rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs text-white placeholder:text-zinc-500 outline-none focus:border-cyan-500"
+              autoFocus
+            />
+          </div>
+        )}
+
+        {/* Projects List Section */}
+        <div className="mt-5 flex min-h-0 flex-1 flex-col">
+          <span className="px-3 pb-2 text-[11px] font-medium tracking-wider text-zinc-500">
+            Projects
+          </span>
+
+          <div className="ide-scroll flex-1 space-y-0.5 overflow-y-auto pr-1">
+            {isLoading ? (
+              <div className="space-y-1.5 px-3 py-2">
+                <div className="h-4 w-3/4 animate-pulse rounded bg-white/5" />
+                <div className="h-4 w-1/2 animate-pulse rounded bg-white/5" />
+                <div className="h-4 w-2/3 animate-pulse rounded bg-white/5" />
+              </div>
+            ) : filteredProjects.length === 0 ? (
+              <div className="px-3 py-3 text-left text-[11px] text-zinc-600">
+                {searchQuery ? "No matching projects" : "No projects yet"}
+              </div>
+            ) : (
+              filteredProjects.map((proj) => (
+                <Link
+                  key={entityId(proj)}
+                  to={`/projects/${entityId(proj)}`}
+                  state={{ project: proj }}
+                  className="group flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-zinc-400 transition-colors hover:bg-white/[0.05] hover:text-zinc-200"
+                >
+                  <AppWindow className="size-3.5 text-zinc-500 transition-colors group-hover:text-zinc-300 shrink-0" />
+                  <span className="truncate">{proj.title}</span>
+                </Link>
+              ))
+            )}
           </div>
         </div>
-      </header>
+      </aside>
 
-      <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-14">
-        <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
-          <div>
-            <div className="mb-4 flex items-center gap-2 text-xs font-extrabold uppercase text-cyan-700">
-              <Blocks className="size-4" />
-              Project workspace
-            </div>
-            <h1 className="text-3xl font-extrabold sm:text-4xl">Your projects</h1>
-            <p className="mt-3 max-w-xl text-sm leading-6 font-medium text-zinc-500">
-              Open a workspace, continue editing, or start something new.
-            </p>
-          </div>
+      {/* 2. Main Ambient Canvas (Center) */}
+      <main className="relative flex flex-1 flex-col justify-between overflow-hidden bg-[#07070a] p-6 select-text">
+        {/* Atmospheric Glow Mesh Backdrop (Exactly like Lovable Screenshot) */}
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+          {/* Deep top subtle gradient */}
+          <div className="absolute -top-[20%] left-1/2 h-[500px] w-[800px] -translate-x-1/2 rounded-full bg-gradient-to-b from-blue-900/25 via-indigo-950/15 to-transparent blur-[130px]" />
+          {/* Electric Neon Magenta / Pink glow bottom-left */}
+          <div className="absolute -bottom-[15%] -left-[10%] h-[700px] w-[700px] rounded-full bg-gradient-to-tr from-[#ec4899]/35 via-[#c026d3]/25 to-transparent blur-[150px]" />
+          {/* Cosmic Royal Blue glow bottom-right */}
+          <div className="absolute -bottom-[20%] -right-[10%] h-[750px] w-[750px] rounded-full bg-gradient-to-tl from-[#2563eb]/40 via-[#3b82f6]/25 to-transparent blur-[150px]" />
+          {/* Mid subtle cyan shimmer */}
+          <div className="absolute top-[40%] right-[0%] h-[400px] w-[400px] rounded-full bg-cyan-500/15 blur-[140px]" />
+        </div>
+
+        {/* Top Header Center Banner: Connect all your tools -> */}
+        <div className="relative z-10 flex w-full justify-center pt-2">
           <button
-            className="flex h-10 items-center justify-center gap-2 rounded-md bg-zinc-950 px-4 text-sm font-extrabold text-white hover:bg-zinc-800 cursor-pointer"
             type="button"
-            onClick={() => setIsCreateOpen(true)}
+            className="group flex items-center gap-2.5 rounded-full border border-white/10 bg-white/[0.04] px-4 py-1.5 text-xs font-medium text-zinc-300 shadow-xl backdrop-blur-xl transition-all hover:border-white/20 hover:bg-white/[0.07] cursor-pointer"
           >
-            <Plus className="size-4" />
-            New project
+            {/* Tool mini badges */}
+            <span className="flex items-center -space-x-1">
+              <span className="size-3.5 rounded-full bg-red-500 border border-[#0a0a0f] flex items-center justify-center text-[7px] text-white">M</span>
+              <span className="size-3.5 rounded-full bg-emerald-500 border border-[#0a0a0f] flex items-center justify-center text-[7px] text-white">S</span>
+              <span className="size-3.5 rounded-full bg-blue-500 border border-[#0a0a0f] flex items-center justify-center text-[7px] text-white">F</span>
+            </span>
+            <span>Connect all your tools</span>
+            <ArrowRight className="size-3 text-zinc-400 transition-transform group-hover:translate-x-0.5" />
           </button>
         </div>
 
-        {error && (
-          <p className="mt-7 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700" role="alert">
-            {error}
-          </p>
-        )}
+        {/* Central Hero Section */}
+        <div className="relative z-10 mx-auto flex w-full max-w-2xl flex-col items-center justify-center my-auto px-4">
+          {/* Heading */}
+          <h1 className="mb-8 text-center text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+            Got an idea, {firstName}?
+          </h1>
 
-        <section className="mt-10 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {isLoading &&
-            Array.from({ length: 3 }).map((_, index) => (
-              <div key={index} className="h-56 animate-pulse rounded-md border border-zinc-200 bg-white" />
-            ))}
+          {/* Central Chat Input Box */}
+          <div className="w-full rounded-2xl border border-white/10 bg-[#16161f]/85 p-4 shadow-[0_20px_60px_rgba(0,0,0,0.6)] backdrop-blur-2xl transition-all focus-within:border-white/20 focus-within:shadow-[0_0_50px_rgba(59,130,246,0.12)]">
+            <textarea
+              ref={textareaRef}
+              rows={2}
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder={dynamicPlaceholder}
+              disabled={isCreating}
+              className="w-full resize-none bg-transparent px-1 text-sm font-normal text-zinc-100 placeholder:text-zinc-500 outline-none leading-relaxed min-h-[52px]"
+            />
 
-          {!isLoading && projects.length === 0 && (
-            <button
-              className="group col-span-full flex min-h-64 flex-col items-center justify-center rounded-md border border-dashed border-zinc-300 bg-white px-6 text-center hover:border-cyan-400 hover:bg-cyan-50/50 cursor-pointer"
-              type="button"
-              onClick={() => setIsCreateOpen(true)}
-            >
-              <span className="mb-5 grid size-12 place-items-center rounded-md bg-cyan-50 text-cyan-700">
-                <FolderCode className="size-6" />
-              </span>
-              <span className="text-lg font-extrabold">Create your first project</span>
-              <span className="mt-2 text-sm font-medium text-zinc-500">A fresh workspace is one step away.</span>
-            </button>
-          )}
-
-          {projects.map((project) => (
-            <Link
-              className="group flex min-h-56 flex-col rounded-md border border-zinc-200 bg-white p-5 transition hover:-translate-y-0.5 hover:border-zinc-300 hover:shadow-[0_14px_35px_rgba(23,23,23,0.08)]"
-              key={projectId(project)}
-              to={`/projects/${projectId(project)}`}
-              state={{ project }}
-            >
-              <div className="flex items-start justify-between gap-4">
-                <span className="grid size-11 place-items-center rounded-md bg-zinc-950 text-white">
-                  <Box className="size-5" />
-                </span>
-                <span className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase ${statusStyles[project.status] || statusStyles.created}`}>
-                  {project.status || 'created'}
-                </span>
-              </div>
-              <h2 className="mt-6 truncate text-lg font-extrabold">{project.title}</h2>
-              <p className="mt-2 flex items-center gap-2 text-xs font-semibold text-zinc-400">
-                <Clock3 className="size-3.5" />
-                Updated {formatDate(project.updatedAt)}
-              </p>
-              <span className="mt-auto flex items-center gap-2 pt-7 text-xs font-extrabold text-zinc-700 group-hover:text-cyan-700">
-                Open workspace
-                <ArrowRight className="size-3.5 transition group-hover:translate-x-0.5" />
-              </span>
-            </Link>
-          ))}
-        </section>
-      </div>
-
-      {isCreateOpen && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-zinc-950/45 p-5 backdrop-blur-sm" role="presentation" onMouseDown={() => setIsCreateOpen(false)}>
-          <form
-            className="w-full max-w-md rounded-md bg-white p-6 shadow-2xl"
-            onSubmit={createProject}
-            onMouseDown={(event) => event.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 className="text-xl font-extrabold">Create a project</h2>
-                <p className="mt-2 text-sm font-medium text-zinc-500">Give this workspace a clear name.</p>
-              </div>
+            {/* Bottom Row inside Input Box */}
+            <div className="mt-2 flex items-center justify-between border-t border-white/5 pt-3">
+              {/* Left action button (+) */}
               <button
-                className="grid size-8 place-items-center rounded-md text-zinc-400 hover:bg-zinc-100 hover:text-zinc-800 cursor-pointer"
                 type="button"
-                onClick={() => setIsCreateOpen(false)}
-                aria-label="Close"
-                title="Close"
+                className="grid size-7 place-items-center rounded-lg text-zinc-400 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+                title="Add attachment or context"
               >
-                <X className="size-4" />
+                <Plus className="size-4" />
               </button>
+
+              {/* Right action controls */}
+              <div className="flex items-center gap-2">
+                {/* Mode Selector */}
+                <button
+                  type="button"
+                  className="flex items-center gap-1.5 rounded-lg bg-white/5 px-2.5 py-1 text-xs font-medium text-zinc-300 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+                >
+                  <span>Build</span>
+                  <ChevronDown className="size-3 text-zinc-400" />
+                </button>
+
+                {/* Submit / Mic Button */}
+                {isCreating ? (
+                  <div className="grid size-7 place-items-center rounded-full bg-white/10 text-white">
+                    <LoaderCircle className="size-4 animate-spin" />
+                  </div>
+                ) : prompt.trim() ? (
+                  <button
+                    type="button"
+                    onClick={() => handleStartProject()}
+                    className="grid size-7 place-items-center rounded-full bg-white text-zinc-950 hover:bg-zinc-200 transition-colors cursor-pointer shadow-md"
+                    title="Send prompt"
+                  >
+                    <ArrowUp className="size-4 stroke-[2.5]" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="grid size-7 place-items-center rounded-full text-zinc-400 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+                    title="Voice input"
+                  >
+                    <Mic className="size-4" />
+                  </button>
+                )}
+              </div>
             </div>
-            <label className="mt-6 block">
-              <span className="mb-2 block text-xs font-extrabold text-zinc-700">Project name</span>
-              <input
-                className="h-11 w-full rounded-md border border-zinc-200 px-3 text-sm font-semibold outline-none focus:border-cyan-600 focus:ring-3 focus:ring-cyan-600/10"
-                name="title"
-                maxLength={120}
-                placeholder="Customer portal"
-                autoFocus
-                required
-              />
-            </label>
-            <div className="mt-7 flex justify-end gap-3">
-              <button className="h-10 rounded-md px-4 text-sm font-bold text-zinc-600 hover:bg-zinc-100 cursor-pointer" type="button" onClick={() => setIsCreateOpen(false)}>
-                Cancel
-              </button>
-              <button className="h-10 rounded-md bg-cyan-700 px-4 text-sm font-extrabold text-white hover:bg-cyan-800 disabled:opacity-60 cursor-pointer" type="submit" disabled={isCreating}>
-                {isCreating ? 'Creating...' : 'Create project'}
-              </button>
+          </div>
+
+          {/* Quick Action Pills Below the Input Box */}
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const text = "Create a modern SaaS app with a dashboard, interactive charts, and dark mode";
+                setPrompt(text);
+                textareaRef.current?.focus();
+              }}
+              className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-zinc-300 backdrop-blur-md transition-colors hover:border-white/20 hover:bg-white/[0.08] cursor-pointer"
+            >
+              <Layout className="size-3 text-zinc-400" />
+              <span>Create an app</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                const text = "Build an image gallery portfolio with interactive filter tags and modal viewer";
+                setPrompt(text);
+                textareaRef.current?.focus();
+              }}
+              className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-zinc-300 backdrop-blur-md transition-colors hover:border-white/20 hover:bg-white/[0.08] cursor-pointer"
+            >
+              <ImageIcon className="size-3 text-zinc-400" />
+              <span>Generate image</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                const text = "Build a video streaming platform landing page with responsive cards and media player";
+                setPrompt(text);
+                textareaRef.current?.focus();
+              }}
+              className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-zinc-300 backdrop-blur-md transition-colors hover:border-white/20 hover:bg-white/[0.08] cursor-pointer"
+            >
+              <Video className="size-3 text-zinc-400" />
+              <span>Generate video</span>
+            </button>
+          </div>
+
+          {/* Error Message if Creation Fails */}
+          {error && (
+            <div className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2 text-xs font-medium text-red-300">
+              {error}
             </div>
-          </form>
+          )}
         </div>
-      )}
-    </main>
-  )
+
+        {/* Bottom Placeholder / Spacer */}
+        <div className="relative z-10 h-6" />
+      </main>
+    </div>
+  );
 }
 
-export default ProjectsPage
+export default ProjectsPage;
