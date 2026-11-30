@@ -291,6 +291,7 @@ export function WorkspacePage() {
                   onRefresh={refreshFiles}
                   onRelocate={relocateOpenPaths}
                   onRemove={removeOpenPaths}
+                  projectName={project?.title || "loveable"}
                 />
               )}
               <CodeEditorPane

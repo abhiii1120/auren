@@ -7,88 +7,499 @@ import {
   parentPath,
 } from "@/shared/utils/fileTree";
 import {
+  ChevronDown,
   ChevronRight,
-  FileCode2,
-  FileJson2,
   FilePlus2,
-  FileText,
-  Folder,
-  FolderOpen,
   FolderPlus,
+  MoreHorizontal,
   Pencil,
   Search,
   Trash2,
   X,
 } from "lucide-react";
 
-function FileIcon({ node }) {
-  if (node.data.type === "folder") {
-    return node.isOpen ? (
-      <FolderOpen className="size-4 text-cyan-400" />
-    ) : (
-      <Folder className="size-4 text-cyan-400" />
+function getFolderIcon(name, isOpen) {
+  const lower = name.toLowerCase();
+
+  if (lower === "src") {
+    return (
+      <span className="relative inline-flex items-center justify-center size-4 shrink-0 text-orange-400">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-4">
+          <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" />
+        </svg>
+        <span className="absolute inset-0 flex items-center justify-center text-[7px] font-mono font-black text-orange-400 pt-0.5">
+          &lt;/&gt;
+        </span>
+      </span>
     );
   }
 
-  if (node.data.name.endsWith(".json"))
-    return <FileJson2 className="size-4 text-amber-400" />;
-  if (/\.(jsx?|tsx?|css|html|py|go|rs)$/.test(node.data.name)) {
-    return <FileCode2 className="size-4 text-sky-400" />;
+  if (lower === "dist" || lower === "build" || lower === "out") {
+    return (
+      <span className="relative inline-flex items-center justify-center size-4 shrink-0 text-purple-400">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-4">
+          <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" />
+        </svg>
+        <span className="absolute inset-0 flex items-center justify-center text-[7px] text-purple-300 font-bold pt-0.5">
+          o-o
+        </span>
+      </span>
+    );
   }
-  return <FileText className="size-4 text-zinc-500" />;
+
+  if (lower === "node_modules") {
+    return (
+      <span className="relative inline-flex items-center justify-center size-4 shrink-0 text-zinc-400">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-4">
+          <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" />
+        </svg>
+        <span className="absolute size-1.5 rounded-full bg-emerald-500 top-2.5 right-1" />
+      </span>
+    );
+  }
+
+  if (lower === "app") {
+    return (
+      <span className="relative inline-flex items-center justify-center size-4 shrink-0 text-rose-400">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-4">
+          <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" />
+        </svg>
+        <span className="absolute inset-0 flex items-center justify-center text-[6px] text-rose-300 pt-0.5 font-bold">
+          :::
+        </span>
+      </span>
+    );
+  }
+
+  if (lower === "config") {
+    return (
+      <span className="relative inline-flex items-center justify-center size-4 shrink-0 text-sky-400">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-4">
+          <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" />
+        </svg>
+        <span className="absolute inset-0 flex items-center justify-center text-[8px] text-sky-300 pt-0.5">
+          ⚙
+        </span>
+      </span>
+    );
+  }
+
+  if (lower === "controller" || lower === "controllers") {
+    return (
+      <span className="relative inline-flex items-center justify-center size-4 shrink-0 text-blue-400">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-4">
+          <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" />
+        </svg>
+      </span>
+    );
+  }
+
+  if (lower === "middlewares" || lower === "middleware") {
+    return (
+      <span className="relative inline-flex items-center justify-center size-4 shrink-0 text-teal-400">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-4">
+          <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" />
+        </svg>
+        <span className="absolute inset-0 flex items-center justify-center text-[9px] text-teal-300 pt-0.5">
+          ✦
+        </span>
+      </span>
+    );
+  }
+
+  if (lower === "models" || lower === "model") {
+    return (
+      <span className="relative inline-flex items-center justify-center size-4 shrink-0 text-rose-400">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-4">
+          <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" />
+        </svg>
+        <span className="absolute inset-0 flex items-center justify-center text-[7px] text-rose-300 pt-0.5">
+          ▤
+        </span>
+      </span>
+    );
+  }
+
+  if (lower === "routes" || lower === "router") {
+    return (
+      <span className="relative inline-flex items-center justify-center size-4 shrink-0 text-emerald-400">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-4">
+          <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" />
+        </svg>
+        <span className="absolute inset-0 flex items-center justify-center text-[8px] text-emerald-300 pt-0.5 font-bold">
+          ψ
+        </span>
+      </span>
+    );
+  }
+
+  if (lower === "service" || lower === "services") {
+    return (
+      <span className="relative inline-flex items-center justify-center size-4 shrink-0 text-amber-400">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-4">
+          <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" />
+        </svg>
+        <span className="absolute inset-0 flex items-center justify-center text-[8px] text-amber-300 pt-0.5">
+          ⚙
+        </span>
+      </span>
+    );
+  }
+
+  // Default folder
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="size-4 shrink-0 text-zinc-400">
+      <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" />
+    </svg>
+  );
+}
+
+function getFileIcon(name) {
+  const lower = name.toLowerCase();
+
+  // Special services (ai.service.ts, broker.service.ts in screenshot)
+  if (lower.endsWith(".service.ts") || lower.endsWith(".service.js")) {
+    return (
+      <svg className="size-3.5 shrink-0 text-amber-400" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M12 2L2 7l1.7 10.3L12 22l8.3-4.7L22 7l-10-5zm0 3.2l5.7 12.8h-2.1l-1.2-3H9.6l-1.2 3H6.3L12 5.2zm-1.6 7.6h3.2L12 7.7l-1.6 5.1z" />
+      </svg>
+    );
+  }
+
+  // Docker
+  if (lower.startsWith("dockerfile") || lower.includes("dockerignore")) {
+    return (
+      <svg className="size-3.5 shrink-0 text-[#2496ed]" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M13 3h2v2h-2V3zm-3 3h2v2h-2V6zm3 0h2v2h-2V6zm3 0h2v2h-2V6zm-9 3h2v2H7V9zm3 0h2v2h-2V9zm3 0h2v2h-2V9zm3 0h2v2h-2V9zm3 0h2v2h-2V9zm1 3c-.5 0-.9.2-1.3.5-.8-.5-1.9-.8-3-.8-1.5 0-2.8.5-3.8 1.4-.4-.3-.9-.4-1.4-.4-1.4 0-2.5 1-2.5 2.3 0 .4.1.8.3 1.2C3.1 16.9 2 18.3 2 20c0 .6.4 1 1 1 5.5 0 10-1.8 13.5-5 .7.1 1.4.1 2.1-.2 1.4-.5 2.4-1.6 2.4-3 0-.5-.4-.8-.9-.8h-.1z" />
+      </svg>
+    );
+  }
+
+  // tsconfig
+  if (lower.startsWith("tsconfig")) {
+    return (
+      <span className="relative inline-flex items-center justify-center size-3.5 shrink-0 select-none">
+        <span className="font-bold text-[9px] text-[#3178c6] tracking-tighter">TS</span>
+        <span className="absolute -bottom-1 -right-1 text-[7px] text-zinc-400">⚙</span>
+      </span>
+    );
+  }
+
+  // package.json / package-lock.json
+  if (lower.startsWith("package")) {
+    return (
+      <svg className="size-3.5 shrink-0 text-[#34d399]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M12 2l8 4.5v9L12 20l-8-4.5v-9L12 2z" />
+        <text x="12" y="14" fontSize="7" fontWeight="bold" fill="currentColor" stroke="none" textAnchor="middle">JS</text>
+      </svg>
+    );
+  }
+
+  // TypeScript
+  if (lower.endsWith(".ts")) {
+    return (
+      <span className="font-bold text-[10px] text-[#3178c6] tracking-tighter w-3.5 shrink-0 text-center select-none">
+        TS
+      </span>
+    );
+  }
+
+  // TypeScript React
+  if (lower.endsWith(".tsx")) {
+    return (
+      <span className="font-bold text-[9px] text-[#29b6f6] tracking-tighter w-3.5 shrink-0 text-center select-none">
+        TSX
+      </span>
+    );
+  }
+
+  // JavaScript React
+  if (lower.endsWith(".jsx")) {
+    return (
+      <span className="font-bold text-[9px] text-[#00d8ff] tracking-tighter w-3.5 shrink-0 text-center select-none">
+        JSX
+      </span>
+    );
+  }
+
+  // JavaScript
+  if (lower.endsWith(".js") || lower.endsWith(".mjs") || lower.endsWith(".cjs")) {
+    return (
+      <span className="font-bold text-[10px] text-[#facc15] tracking-tighter w-3.5 shrink-0 text-center select-none">
+        JS
+      </span>
+    );
+  }
+
+  // JSON
+  if (lower.endsWith(".json")) {
+    return <span className="font-bold text-[10px] text-amber-400 tracking-tighter w-3.5 shrink-0 text-center">{"{}"}</span>;
+  }
+
+  // CSS / SCSS
+  if (lower.endsWith(".css") || lower.endsWith(".scss")) {
+    return <span className="font-bold text-[11px] text-pink-400 tracking-tighter w-3.5 shrink-0 text-center">#</span>;
+  }
+
+  // HTML
+  if (lower.endsWith(".html")) {
+    return <span className="font-bold text-[10px] text-orange-400 tracking-tighter w-3.5 shrink-0 text-center">&lt;&gt;</span>;
+  }
+
+  // Markdown
+  if (lower.endsWith(".md")) {
+    return <span className="font-bold text-[9px] text-sky-400 tracking-tighter w-3.5 shrink-0 text-center">MD</span>;
+  }
+
+  // Default file
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="size-3.5 shrink-0 text-zinc-500">
+      <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
+      <polyline points="14 2 14 8 20 8" />
+    </svg>
+  );
+}
+
+function CreatingRowNode({ node, style, onSubmit, onCancel }) {
+  const [currentName, setCurrentName] = useState("");
+  const inputRef = useRef(null);
+  const isFolder = node.data.type === "folder";
+
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+
+  function handleKeyDown(event) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      event.stopPropagation();
+      const val = inputRef.current?.value.trim();
+      if (val) onSubmit(val);
+      else onCancel();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      onCancel();
+    }
+  }
+
+  return (
+    <div
+      style={style}
+      className="relative flex items-center gap-1.5 pr-2 py-0.5 text-[12.5px] font-normal select-none bg-white/[0.04]"
+      onClick={(e) => e.stopPropagation()}
+    >
+      {/* Indentation guide lines */}
+      {node.level > 0 && (
+        <span
+          className="absolute top-0 bottom-0 border-l border-white/[0.04]"
+          style={{ left: `${(node.level - 1) * 14 + 10}px` }}
+        />
+      )}
+
+      {/* Chevron spacer */}
+      <span className="grid size-4 shrink-0 place-items-center text-zinc-500">
+        {isFolder ? (
+          <ChevronDown className="size-3 text-zinc-400" />
+        ) : (
+          <span className="size-3" />
+        )}
+      </span>
+
+      {/* Dynamic icon updating instantly as you type */}
+      {isFolder
+        ? getFolderIcon(currentName || "folder", true)
+        : getFileIcon(currentName || "file")}
+
+      <input
+        ref={inputRef}
+        type="text"
+        value={currentName}
+        onChange={(e) => setCurrentName(e.target.value)}
+        className="h-5 flex-1 min-w-0 bg-[#1e1e1e] text-white text-[12px] px-1.5 py-0 border border-[#007fd4] outline-none rounded-[2px] font-sans selection:bg-[#04395e] shadow-inner"
+        placeholder=""
+        onKeyDown={handleKeyDown}
+        onBlur={() => {
+          const val = inputRef.current?.value.trim();
+          if (val) onSubmit(val);
+          else onCancel();
+        }}
+        onClick={(e) => e.stopPropagation()}
+      />
+    </div>
+  );
+}
+
+function InlineRenameInput({ defaultValue, isFolder, onSubmit, onCancel }) {
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.focus();
+    if (!isFolder) {
+      const lastDot = defaultValue.lastIndexOf(".");
+      if (lastDot > 0) {
+        el.setSelectionRange(0, lastDot);
+        return;
+      }
+    }
+    el.select();
+  }, [defaultValue, isFolder]);
+
+  function handleKeyDown(event) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      event.stopPropagation();
+      const val = inputRef.current?.value.trim();
+      if (val && val !== defaultValue) {
+        onSubmit(val);
+      } else {
+        onCancel();
+      }
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      onCancel();
+    }
+  }
+
+  return (
+    <input
+      ref={inputRef}
+      defaultValue={defaultValue}
+      type="text"
+      className="h-5 flex-1 min-w-0 bg-[#1e1e1e] text-white text-[12.5px] px-1.5 py-0 border border-[#007fd4] outline-none rounded-[2px] font-sans selection:bg-[#04395e] shadow-inner"
+      onKeyDown={handleKeyDown}
+      onBlur={() => {
+        const val = inputRef.current?.value.trim();
+        if (val && val !== defaultValue) {
+          onSubmit(val);
+        } else {
+          onCancel();
+        }
+      }}
+      onClick={(e) => e.stopPropagation()}
+    />
+  );
 }
 
 function FileNode({ node, style, dragHandle }) {
+  const isCreating = Boolean(node.data.isCreating);
+
+  if (isCreating) {
+    return (
+      <CreatingRowNode
+        node={node}
+        style={style}
+        onSubmit={node.data.onCreatingSubmit}
+        onCancel={node.data.onCreatingCancel}
+      />
+    );
+  }
+
+  const isFolder = node.isInternal;
+  const isSelected = node.isSelected;
+  const isEditing = Boolean(node.data.isEditing);
+
   return (
     <div
       ref={dragHandle}
       style={style}
-      className={`group flex items-center gap-1.5 pr-1 text-xs font-semibold text-zinc-400 ${node.isSelected ? "bg-cyan-500/15 text-white" : "hover:bg-white/5 hover:text-zinc-200"}`}
+      className={`group relative flex items-center gap-1.5 pr-2 py-0.5 text-[12.5px] font-normal cursor-pointer select-none transition-colors ${
+        isSelected
+          ? "bg-[#252530] text-white"
+          : "text-zinc-300 hover:bg-white/[0.04] hover:text-white"
+      }`}
       onClick={(event) => {
         event.stopPropagation();
-        if (node.isInternal) {
+        if (isEditing) return;
+        if (isFolder) {
           node.toggle();
         } else {
           node.select();
           node.data.onOpen(node.id);
         }
       }}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (isEditing) return;
+        node.select();
+        node.data.onContextMenu?.(event, node);
+      }}
     >
-      <span className="grid size-4 shrink-0 place-items-center">
-        {node.isInternal && (
-          <ChevronRight
-            className={`size-3 transition ${node.isOpen ? "rotate-90" : ""}`}
-          />
+      {/* Indentation guide lines */}
+      {node.level > 0 && (
+        <span
+          className="absolute top-0 bottom-0 border-l border-white/[0.04]"
+          style={{ left: `${(node.level - 1) * 14 + 10}px` }}
+        />
+      )}
+
+      {/* Chevron for folder or spacer for file */}
+      <span className="grid size-4 shrink-0 place-items-center text-zinc-500">
+        {isFolder ? (
+          node.isOpen ? (
+            <ChevronDown className="size-3 text-zinc-400" />
+          ) : (
+            <ChevronRight className="size-3 text-zinc-500" />
+          )
+        ) : (
+          <span className="size-3" />
         )}
       </span>
-      <FileIcon node={node} />
-      <span className="min-w-0 flex-1 truncate">{node.data.name}</span>
-      <span className="hidden items-center gap-0.5 group-hover:flex">
-        <button
-          type="button"
-          className="grid size-6 place-items-center rounded text-zinc-500 hover:bg-white/10 hover:text-white cursor-pointer"
-          onClick={(event) => {
-            event.stopPropagation();
-            node.data.onRename(node.data);
-          }}
-          aria-label={`Rename ${node.data.name}`}
-          title="Rename"
-        >
-          <Pencil className="size-3" />
-        </button>
-        <button
-          type="button"
-          className="grid size-6 place-items-center rounded text-zinc-500 hover:bg-red-500/15 hover:text-red-300 cursor-pointer"
-          onClick={(event) => {
-            event.stopPropagation();
-            node.data.onDelete(node.data);
-          }}
-          aria-label={`Delete ${node.data.name}`}
-          title="Delete"
-        >
-          <Trash2 className="size-3" />
-        </button>
-      </span>
+
+      {/* Folder or File Icon */}
+      {isFolder ? (
+        getFolderIcon(node.data.name, node.isOpen)
+      ) : (
+        getFileIcon(node.data.name)
+      )}
+
+      {/* Label or Inline Rename Input */}
+      {isEditing ? (
+        <InlineRenameInput
+          defaultValue={node.data.name}
+          isFolder={isFolder}
+          onSubmit={node.data.onRenameSubmit}
+          onCancel={node.data.onRenameCancel}
+        />
+      ) : (
+        <span className="min-w-0 flex-1 truncate tracking-normal font-sans pl-0.5">
+          {node.data.name}
+        </span>
+      )}
+
+      {/* Action buttons (Rename, Delete) - hidden when editing */}
+      {!isEditing && (
+        <span className="hidden items-center gap-0.5 group-hover:flex pl-1">
+          <button
+            type="button"
+            className="grid size-5 place-items-center rounded text-zinc-500 hover:bg-white/10 hover:text-white cursor-pointer"
+            onClick={(event) => {
+              event.stopPropagation();
+              node.data.onRename(node.data);
+            }}
+            aria-label={`Rename ${node.data.name}`}
+            title="Rename"
+          >
+            <Pencil className="size-2.5" />
+          </button>
+          <button
+            type="button"
+            className="grid size-5 place-items-center rounded text-zinc-500 hover:bg-red-500/15 hover:text-red-300 cursor-pointer"
+            onClick={(event) => {
+              event.stopPropagation();
+              node.data.onDelete(node.data);
+            }}
+            aria-label={`Delete ${node.data.name}`}
+            title="Delete"
+          >
+            <Trash2 className="size-2.5" />
+          </button>
+        </span>
+      )}
     </div>
   );
 }
@@ -101,14 +512,81 @@ export function FileExplorer({
   onRefresh,
   onRelocate,
   onRemove,
+  projectName = "loveable",
 }) {
   const containerRef = useRef(null);
+  const treeRef = useRef(null);
   const [dimensions, setDimensions] = useState({ width: 260, height: 400 });
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedNode, setSelectedNode] = useState(null);
-  const [dialog, setDialog] = useState(null);
+  const [editingNodeId, setEditingNodeId] = useState(null);
+  const [creatingItem, setCreatingItem] = useState(null);
+  const [contextMenu, setContextMenu] = useState(null);
+  const contextMenuRef = useRef(null);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const moreMenuRef = useRef(null);
   const [error, setError] = useState("");
   const [isMutating, setIsMutating] = useState(false);
+
+  useEffect(() => {
+    if (!moreMenuOpen) return;
+    function handleClickOutside(event) {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(event.target)) {
+        setMoreMenuOpen(false);
+      }
+    }
+    function handleKeyDown(event) {
+      if (event.key === "Escape") {
+        setMoreMenuOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [moreMenuOpen]);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+
+    function handleClickOutside(event) {
+      if (contextMenuRef.current && !contextMenuRef.current.contains(event.target)) {
+        setContextMenu(null);
+      }
+    }
+
+    function handleKeyDown(event) {
+      if (event.key === "Escape") {
+        setContextMenu(null);
+      }
+    }
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [contextMenu]);
+
+  useEffect(() => {
+    function handleGlobalKeyDown(event) {
+      if (["INPUT", "TEXTAREA"].includes(event.target?.tagName)) return;
+
+      if (event.key === "F2" && selectedNode) {
+        event.preventDefault();
+        startRename(selectedNode);
+      } else if (event.key === "Delete" && selectedNode) {
+        event.preventDefault();
+        deleteNode(selectedNode);
+      }
+    }
+
+    document.addEventListener("keydown", handleGlobalKeyDown);
+    return () => document.removeEventListener("keydown", handleGlobalKeyDown);
+  }, [selectedNode, filePaths]);
 
   useEffect(() => {
     const element = containerRef.current;
@@ -124,8 +602,93 @@ export function FileExplorer({
     return () => observer.disconnect();
   }, []);
 
-  function requestRename(node) {
-    setDialog({ type: "rename", node, initialValue: node.name });
+  function selectedParent(customParent) {
+    if (customParent) return customParent;
+    if (!selectedNode) return "/";
+    return selectedNode.type === "folder"
+      ? selectedNode.id
+      : parentPath(selectedNode.id);
+  }
+
+  function startCreate(type, parentDir) {
+    const targetParent = parentDir ?? selectedParent();
+    setCreatingItem({ type, parent: targetParent });
+    if (targetParent && targetParent !== "/") {
+      treeRef.current?.open(targetParent);
+    }
+  }
+
+  async function handleCreatingSubmit(name) {
+    if (!creatingItem) return;
+    const cleanName = name.trim();
+    if (!cleanName || cleanName.includes("/") || cleanName === "." || cleanName === "..") {
+      setError("Please enter a valid name without slashes.");
+      setCreatingItem(null);
+      return;
+    }
+
+    const parentDir = creatingItem.parent || "/";
+    const newPath = joinFilePath(parentDir, cleanName);
+
+    setError("");
+    setIsMutating(true);
+    const itemType = creatingItem.type;
+    setCreatingItem(null);
+
+    try {
+      if (itemType === "file") {
+        await filesApi.create(runtimeId, {
+          [newPath]: "",
+        });
+        await onRefresh();
+        onOpen(newPath);
+      } else {
+        await filesApi.createFolder(runtimeId, newPath);
+        await onRefresh();
+        setTimeout(() => {
+          treeRef.current?.open(newPath);
+        }, 50);
+      }
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setIsMutating(false);
+    }
+  }
+
+  function handleCreatingCancel() {
+    setCreatingItem(null);
+  }
+
+  function startRename(nodeData) {
+    if (!nodeData) return;
+    setEditingNodeId(nodeData.id);
+  }
+
+  async function handleRenameSubmit(nodeData, newName) {
+    setEditingNodeId(null);
+    const cleanName = newName.trim();
+    if (!cleanName || cleanName === nodeData.name) return;
+
+    if (cleanName.includes("/") || cleanName === "." || cleanName === "..") {
+      setError("Please enter a valid name without slashes.");
+      return;
+    }
+
+    const destination = joinFilePath(parentPath(nodeData.id), cleanName);
+    if (destination === nodeData.id) return;
+
+    setError("");
+    setIsMutating(true);
+    try {
+      await filesApi.relocate(runtimeId, nodeData.id, destination, filePaths);
+      onRelocate(nodeData.id, destination);
+      await onRefresh();
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setIsMutating(false);
+    }
   }
 
   async function deleteNode(node) {
@@ -148,67 +711,71 @@ export function FileExplorer({
     }
   }
 
-  const treeData = buildFileTree(filePaths);
+  function handleContextMenu(event, node) {
+    event.preventDefault();
+    event.stopPropagation();
+    setSelectedNode(node.data);
+    setContextMenu({
+      x: event.clientX,
+      y: event.clientY,
+      node,
+    });
+  }
+
+  function insertCreatingNode(nodes, creating) {
+    if (!creating) return nodes;
+
+    const virtualNode = {
+      id: "__creating_node__",
+      name: "",
+      type: creating.type,
+      isCreating: true,
+      ...(creating.type === "folder" ? { children: [] } : {}),
+    };
+
+    const parent = creating.parent;
+    if (!parent || parent === "/") {
+      return [virtualNode, ...nodes];
+    }
+
+    function insertRecursive(items) {
+      return items.map((item) => {
+        if (item.id === parent) {
+          return {
+            ...item,
+            children: [virtualNode, ...(item.children || [])],
+          };
+        }
+        if (item.children) {
+          return {
+            ...item,
+            children: insertRecursive(item.children),
+          };
+        }
+        return item;
+      });
+    }
+
+    return insertRecursive(nodes);
+  }
+
+  const baseTreeData = buildFileTree(filePaths);
+  const displayTreeData = insertCreatingNode(baseTreeData, creatingItem);
 
   function decorateNodes(nodes) {
     return nodes.map((node) => ({
       ...node,
+      isEditing: editingNodeId === node.id,
       onOpen,
-      onRename: requestRename,
+      onRename: startRename,
+      onRenameSubmit: (newName) => handleRenameSubmit(node, newName),
+      onRenameCancel: () => setEditingNodeId(null),
       onDelete: deleteNode,
+      onContextMenu: handleContextMenu,
+      onCreatingSubmit: handleCreatingSubmit,
+      onCreatingCancel: handleCreatingCancel,
       ...(node.children ? { children: decorateNodes(node.children) } : {}),
     }));
-  }
-
-  function selectedParent() {
-    if (!selectedNode) return "/";
-    return selectedNode.type === "folder"
-      ? selectedNode.id
-      : parentPath(selectedNode.id);
-  }
-
-  async function submitDialog(event) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const name = String(form.get("name") || "").trim();
-
-    if (!name || name.includes("/") || name === "." || name === "..") {
-      setError("Use a name without slashes.");
-      return;
-    }
-
-    setError("");
-    setIsMutating(true);
-    try {
-      if (dialog.type === "file") {
-        await filesApi.create(runtimeId, {
-          [joinFilePath(selectedParent(), name)]: "",
-        });
-      } else if (dialog.type === "folder") {
-        await filesApi.createFolder(
-          runtimeId,
-          joinFilePath(selectedParent(), name),
-        );
-      } else {
-        const destination = joinFilePath(parentPath(dialog.node.id), name);
-        if (destination !== dialog.node.id) {
-          await filesApi.relocate(
-            runtimeId,
-            dialog.node.id,
-            destination,
-            filePaths,
-          );
-          onRelocate(dialog.node.id, destination);
-        }
-      }
-
-      setDialog(null);
-      await onRefresh();
-    } catch (requestError) {
-      setError(requestError.message);
-    } finally {
-      setIsMutating(false);
-    }
   }
 
   async function moveNode({ dragNodes, parentId }) {
@@ -233,29 +800,46 @@ export function FileExplorer({
 
   return (
     <aside className="flex min-h-0 flex-col border-r border-white/8 bg-[#17171d]">
-      <div className="flex h-11 shrink-0 items-center justify-between border-b border-white/8 px-3">
-        <span className="text-[10px] font-extrabold uppercase text-zinc-500">
+      {/* Explorer Top Header with Title and Three-Dots Menu */}
+      <div className="relative flex h-9 shrink-0 items-center justify-between border-b border-white/8 px-3 select-none">
+        <span className="text-[11px] font-semibold text-zinc-300 tracking-normal">
           Explorer
         </span>
-        <div className="flex items-center gap-0.5">
+        <div ref={moreMenuRef} className="relative">
           <button
-            className="grid size-7 place-items-center rounded text-zinc-500 hover:bg-white/8 hover:text-white cursor-pointer"
+            className="grid size-6 place-items-center rounded text-zinc-400 hover:bg-white/8 hover:text-white cursor-pointer transition-colors"
             type="button"
-            onClick={() => setDialog({ type: "file", initialValue: "" })}
-            aria-label="New file"
-            title="New file"
+            onClick={() => setMoreMenuOpen((prev) => !prev)}
+            aria-label="More actions"
+            title="More actions"
           >
-            <FilePlus2 className="size-3.5" />
+            <MoreHorizontal className="size-3.5" />
           </button>
-          <button
-            className="grid size-7 place-items-center rounded text-zinc-500 hover:bg-white/8 hover:text-white cursor-pointer"
-            type="button"
-            onClick={() => setDialog({ type: "folder", initialValue: "" })}
-            aria-label="New folder"
-            title="New folder"
-          >
-            <FolderPlus className="size-3.5" />
-          </button>
+
+          {moreMenuOpen && (
+            <div className="absolute right-0 top-full mt-1 z-50 min-w-[140px] rounded-[4px] border border-[#3c3c3c] bg-[#1e1e1e] p-1 text-[12px] text-[#cccccc] shadow-[0_4px_16px_rgba(0,0,0,0.55)] select-none">
+              <button
+                type="button"
+                className="flex w-full items-center gap-2 rounded-[3px] px-2.5 py-1.5 text-left transition-colors hover:bg-[#04395e] hover:text-white cursor-pointer"
+                onClick={() => {
+                  setMoreMenuOpen(false);
+                  startCreate("file", "/");
+                }}
+              >
+                <span>New File</span>
+              </button>
+              <button
+                type="button"
+                className="flex w-full items-center gap-2 rounded-[3px] px-2.5 py-1.5 text-left transition-colors hover:bg-[#04395e] hover:text-white cursor-pointer"
+                onClick={() => {
+                  setMoreMenuOpen(false);
+                  startCreate("folder", "/");
+                }}
+              >
+                <span>New Folder</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -292,17 +876,18 @@ export function FileExplorer({
         className="relative min-h-0 flex-1 overflow-hidden"
       >
         <Tree
-          data={decorateNodes(treeData)}
+          ref={treeRef}
+          data={decorateNodes(displayTreeData)}
           width={dimensions.width}
-          height={dimensions.height}
-          rowHeight={28}
-          indent={16}
+          height={Math.max(100, dimensions.height)}
+          rowHeight={23}
+          indent={14}
           openByDefault
           disableMultiSelection
           selection={activePath}
           searchTerm={searchTerm}
           onActivate={(node) => {
-            if (node.data.type === "file") onOpen(node.id);
+            if (node.data.type === "file" && !node.data.isCreating) onOpen(node.id);
           }}
           onSelect={(nodes) => setSelectedNode(nodes[0]?.data || null)}
           onMove={moveNode}
@@ -318,59 +903,105 @@ export function FileExplorer({
         )}
       </div>
 
-      {dialog && (
+      {contextMenu && (
         <div
-          className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-4"
-          role="presentation"
-          onMouseDown={() => setDialog(null)}
+          ref={contextMenuRef}
+          className="fixed z-50 min-w-[200px] rounded-[4px] border border-[#3c3c3c] bg-[#1e1e1e] p-1 text-[12px] text-[#cccccc] shadow-[0_4px_16px_rgba(0,0,0,0.55)] select-none"
+          style={{
+            top: Math.min(
+              contextMenu.y,
+              window.innerHeight -
+                (contextMenu.node.isInternal ||
+                contextMenu.node.data?.type === "folder"
+                  ? 140
+                  : 80) -
+                10,
+            ),
+            left: Math.min(contextMenu.x, window.innerWidth - 210 - 10),
+          }}
+          onContextMenu={(e) => e.preventDefault()}
         >
-          <form
-            className="w-full max-w-sm rounded-md border border-white/10 bg-[#202028] p-5 text-white shadow-2xl"
-            onSubmit={submitDialog}
-            onMouseDown={(event) => event.stopPropagation()}
-          >
-            <div className="flex items-center justify-between gap-4">
-              <h2 className="text-sm font-extrabold">
-                {dialog.type === "rename"
-                  ? "Rename item"
-                  : dialog.type === "folder"
-                    ? "New folder"
-                    : "New file"}
-              </h2>
+          {contextMenu.node.isInternal ||
+          contextMenu.node.data?.type === "folder" ? (
+            <>
               <button
-                className="grid size-7 place-items-center rounded text-zinc-500 hover:bg-white/8 hover:text-white cursor-pointer"
                 type="button"
-                onClick={() => setDialog(null)}
-                aria-label="Close"
-                title="Close"
+                className="group flex w-full items-center justify-between rounded-[3px] px-3 py-1.5 text-left transition-colors hover:bg-[#04395e] hover:text-white cursor-pointer"
+                onClick={() => {
+                  startCreate("file", contextMenu.node.data.id);
+                  setContextMenu(null);
+                }}
               >
-                <X className="size-4" />
+                <span>New File...</span>
               </button>
-            </div>
-            <input
-              className="mt-5 h-10 w-full rounded border border-white/10 bg-[#111116] px-3 text-sm font-semibold text-white outline-none focus:border-cyan-500"
-              name="name"
-              defaultValue={dialog.initialValue}
-              autoFocus
-              required
-            />
-            <div className="mt-5 flex justify-end gap-2">
               <button
-                className="h-9 rounded px-3 text-xs font-bold text-zinc-400 hover:bg-white/8 cursor-pointer"
                 type="button"
-                onClick={() => setDialog(null)}
+                className="group flex w-full items-center justify-between rounded-[3px] px-3 py-1.5 text-left transition-colors hover:bg-[#04395e] hover:text-white cursor-pointer"
+                onClick={() => {
+                  startCreate("folder", contextMenu.node.data.id);
+                  setContextMenu(null);
+                }}
               >
-                Cancel
+                <span>New Folder...</span>
+              </button>
+              <div className="my-1 border-b border-[#3c3c3c]" />
+              <button
+                type="button"
+                className="group flex w-full items-center justify-between rounded-[3px] px-3 py-1.5 text-left transition-colors hover:bg-[#04395e] hover:text-white cursor-pointer"
+                onClick={() => {
+                  startRename(contextMenu.node.data);
+                  setContextMenu(null);
+                }}
+              >
+                <span>Rename...</span>
+                <span className="text-[11px] text-[#858585] group-hover:text-zinc-200">
+                  F2
+                </span>
               </button>
               <button
-                className="h-9 rounded bg-cyan-700 px-3 text-xs font-extrabold text-white hover:bg-cyan-600 disabled:opacity-50 cursor-pointer"
-                type="submit"
-                disabled={isMutating}
+                type="button"
+                className="group flex w-full items-center justify-between rounded-[3px] px-3 py-1.5 text-left transition-colors hover:bg-[#04395e] hover:text-white cursor-pointer"
+                onClick={() => {
+                  deleteNode(contextMenu.node.data);
+                  setContextMenu(null);
+                }}
               >
-                Save
+                <span>Delete</span>
+                <span className="text-[11px] text-[#858585] group-hover:text-zinc-200">
+                  Delete
+                </span>
               </button>
-            </div>
-          </form>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="group flex w-full items-center justify-between rounded-[3px] px-3 py-1.5 text-left transition-colors hover:bg-[#04395e] hover:text-white cursor-pointer"
+                onClick={() => {
+                  startRename(contextMenu.node.data);
+                  setContextMenu(null);
+                }}
+              >
+                <span>Rename...</span>
+                <span className="text-[11px] text-[#858585] group-hover:text-zinc-200">
+                  F2
+                </span>
+              </button>
+              <button
+                type="button"
+                className="group flex w-full items-center justify-between rounded-[3px] px-3 py-1.5 text-left transition-colors hover:bg-[#04395e] hover:text-white cursor-pointer"
+                onClick={() => {
+                  deleteNode(contextMenu.node.data);
+                  setContextMenu(null);
+                }}
+              >
+                <span>Delete</span>
+                <span className="text-[11px] text-[#858585] group-hover:text-zinc-200">
+                  Delete
+                </span>
+              </button>
+            </>
+          )}
         </div>
       )}
     </aside>
