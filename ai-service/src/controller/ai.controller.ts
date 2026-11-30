@@ -188,11 +188,18 @@ export async function handleMessageController(
         const [token, metadata] = data;
 
         if (token.text && !(token instanceof ToolMessage)) {
-          // Stream word-by-word with natural pacing
-          const words = token.text.match(/\S+\s*/g);
-          if (words) {
-            for (const word of words) {
-              res.write(`data: ${word}\n\n`);
+          // Break token.text into individual words while preserving all whitespace and markdown newlines
+          const tokens = token.text.split(/(\s+)/);
+          for (let i = 0; i < tokens.length; i += 2) {
+            const word = tokens[i] || "";
+            const space = tokens[i + 1] || "";
+            const chunk = word + space;
+            if (!chunk) continue;
+
+            res.write(
+              `data: ${JSON.stringify({ type: "token", text: chunk })}\n\n`,
+            );
+            if (word.trim()) {
               await new Promise((resolve) => setTimeout(resolve, 20));
             }
           }
@@ -233,6 +240,7 @@ export async function handleMessageController(
       }
     }
 
+    res.write(`data: ${JSON.stringify({ type: "done" })}\n\n`);
     res.end();
   } catch (error) {
     if (res.headersSent) {
