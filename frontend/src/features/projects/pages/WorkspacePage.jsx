@@ -26,7 +26,7 @@ export function WorkspacePage() {
     ? location.state.project
     : null
   const [project, setProject] = useState(initialProject)
-  const [isStarting, setIsStarting] = useState(!initialProject?.runtimeId)
+  const [isStarting, setIsStarting] = useState(true)
   const [startupError, setStartupError] = useState('')
   const [filePaths, setFilePaths] = useState([])
   const [fileError, setFileError] = useState('')
@@ -47,24 +47,6 @@ export function WorkspacePage() {
       return projects.find((item) => entityId(item) === projectId)
     }
 
-    async function waitForRunningProject(currentProject) {
-      let latestProject = currentProject
-
-      for (let attempt = 0; attempt < 60; attempt += 1) {
-        if (latestProject?.runtimeId) return latestProject
-        if (latestProject?.status === 'failed') {
-          throw new Error('The project runtime failed to start.')
-        }
-
-        await wait(2000)
-        const projects = await projectsApi.list()
-        latestProject = projects.find((item) => entityId(item) === projectId)
-        if (active && latestProject) setProject(latestProject)
-      }
-
-      throw new Error('The project runtime took too long to start.')
-    }
-
     async function prepareWorkspace() {
       setStartupError('')
       setIsStarting(true)
@@ -74,20 +56,55 @@ export function WorkspacePage() {
         if (!currentProject) throw new Error('Project not found.')
         if (active) setProject(currentProject)
 
-        if (!currentProject.runtimeId) {
-          if (['created', 'failed'].includes(currentProject.status)) {
-            launchPromise.current ??= projectsApi.launch(projectId)
-            currentProject = await launchPromise.current
-          } else {
-            currentProject = await waitForRunningProject(currentProject)
+        // Launch if the project is not yet running or missing runtimeId
+        if (!currentProject.runtimeId || currentProject.status !== 'running') {
+          launchPromise.current ??= projectsApi.launch(projectId)
+          currentProject = await launchPromise.current
+          if (active) setProject(currentProject)
+        }
+
+        const currentRuntimeId = currentProject.runtimeId || entityId(currentProject)
+        if (!currentRuntimeId) {
+          throw new Error('Project runtime could not be assigned.')
+        }
+
+        // Poll until the pod is running and the file-server container responds
+        let ready = false
+        let treePaths = []
+        for (let attempt = 0; attempt < 60; attempt += 1) {
+          if (!active) return
+          try {
+            treePaths = await filesApi.tree(currentRuntimeId)
+            ready = true
+            break
+          } catch (treeError) {
+            // If the pod was killed / dead on first try, trigger launch to rebuild it
+            if (attempt === 0) {
+              try {
+                const relaunched = await projectsApi.launch(projectId)
+                if (active && relaunched) setProject(relaunched)
+              } catch (_) {
+                // Ignore if launch is already in progress
+              }
+            }
+            await wait(2000)
           }
         }
 
-        if (active) setProject(currentProject)
+        if (!ready) {
+          throw new Error('The project environment took too long to become ready. Please retry.')
+        }
+
+        if (active) {
+          setFilePaths(treePaths)
+          setProject(currentProject)
+          setIsStarting(false)
+        }
       } catch (requestError) {
-        if (active) setStartupError(requestError.message)
-      } finally {
-        if (active) setIsStarting(false)
+        if (active) {
+          setStartupError(requestError.message || 'Failed to start workspace.')
+          setIsStarting(false)
+        }
       }
     }
 
@@ -98,7 +115,7 @@ export function WorkspacePage() {
   }, [initialProject, projectId])
 
   useEffect(() => {
-    if (!runtimeId) return undefined
+    if (!runtimeId || isStarting) return undefined
     let active = true
 
     filesApi
@@ -113,7 +130,7 @@ export function WorkspacePage() {
     return () => {
       active = false
     }
-  }, [runtimeId])
+  }, [runtimeId, isStarting])
 
   async function refreshFiles() {
     if (!runtimeId) return
@@ -210,11 +227,19 @@ export function WorkspacePage() {
 
   if (isStarting) {
     return (
-      <main className="grid min-h-svh place-items-center bg-[#111116] text-white">
-        <div className="text-center">
-          <LoaderCircle className="mx-auto mb-5 size-7 animate-spin text-cyan-400" />
-          <p className="text-sm font-extrabold">Starting {project?.title || 'your workspace'}</p>
-          <p className="mt-2 text-xs font-medium text-zinc-600">Provisioning the project runtime</p>
+      <main className="grid min-h-svh place-items-center bg-[#0d0d11] text-white">
+        <div className="flex flex-col items-center justify-center p-8 max-w-sm text-center">
+          <LoaderCircle className="mb-5 size-8 animate-spin text-cyan-400" />
+          <h2 className="text-base font-bold text-zinc-100">
+            Starting {project?.title || 'workspace'}...
+          </h2>
+          <p className="mt-2 text-xs font-medium text-zinc-400">
+            Waiting for project container & file server to become ready
+          </p>
+          <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-[11px] text-zinc-400 backdrop-blur-md">
+            <span className="size-2 rounded-full bg-cyan-400 animate-pulse" />
+            <span>Provisioning pod (~15-30s)</span>
+          </div>
         </div>
       </main>
     )
