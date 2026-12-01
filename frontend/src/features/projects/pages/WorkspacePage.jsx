@@ -39,6 +39,7 @@ export function WorkspacePage() {
   const [activePath, setActivePath] = useState(null)
   const [isSaving, setIsSaving] = useState(false)
   const [mode, setMode] = useState('code')
+  const [previewRefreshKey, setPreviewRefreshKey] = useState(0)
   const [showLeftPanel, setShowLeftPanel] = useState(true)
   const [showRightPanel, setShowRightPanel] = useState(true)
   const runtimeId = project?.runtimeId
@@ -252,24 +253,42 @@ export function WorkspacePage() {
 
   const previewUrl = project.previewUrl || (runtimeId ? `http://${runtimeId}.preview.localhost` : '')
 
-  async function handleFilesChanged() {
-    await refreshFiles()
-    if (activePath && runtimeId) {
+  async function handleFilesChanged({ filesModified = true } = {}) {
+    if (!filesModified) return
+
+    let latestPaths = filePaths
+    if (runtimeId) {
+      setFileError('')
       try {
-        const files = await filesApi.read(runtimeId, [activePath])
-        if (files && files[activePath] !== undefined) {
+        latestPaths = await filesApi.tree(runtimeId)
+        setFilePaths(latestPaths)
+      } catch (requestError) {
+        setFileError(requestError.message)
+      }
+    }
+
+    const cleanOpenPaths = tabsRef.current
+      .filter((tab) => !tab.isDirty && latestPaths.includes(tab.path))
+      .map((tab) => tab.path)
+
+    if (cleanOpenPaths.length > 0 && runtimeId) {
+      try {
+        const files = await filesApi.read(runtimeId, cleanOpenPaths)
+        if (files) {
           setTabs((current) =>
             current.map((tab) =>
-              tab.path === activePath
-                ? { ...tab, content: files[activePath], isDirty: false }
+              !tab.isDirty && files[tab.path] !== undefined
+                ? { ...tab, content: files[tab.path] }
                 : tab,
             ),
           )
         }
       } catch {
-        // Tab file might have been moved or deleted
+        // Ignore read error if files changed concurrently
       }
     }
+
+    setPreviewRefreshKey((key) => key + 1)
   }
 
   return (
@@ -311,7 +330,7 @@ export function WorkspacePage() {
               />
             </div>
           ) : (
-            <PreviewPane previewUrl={previewUrl} />
+            <PreviewPane previewUrl={previewUrl} refreshKey={previewRefreshKey} />
           )}
         </div>
         {showRightPanel && (

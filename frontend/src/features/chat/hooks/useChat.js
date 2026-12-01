@@ -1,5 +1,5 @@
 import { AiService } from "@/shared/service/aiService";
-import { useEffect, useCallback } from "react";
+import { useEffect, useCallback, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import {
   addLocalConversation,
@@ -44,6 +44,10 @@ export function formatTime(value) {
 
 export const useChat = (projectId, options = {}) => {
   const { onAiComplete } = options;
+  const onAiCompleteRef = useRef(onAiComplete);
+  useEffect(() => {
+    onAiCompleteRef.current = onAiComplete;
+  }, [onAiComplete]);
   const dispatch = useDispatch();
 
   const {
@@ -161,8 +165,10 @@ export const useChat = (projectId, options = {}) => {
           if (finalConvId && !finalConvId.startsWith("local-")) {
             dispatch(fetchMessages(finalConvId));
           }
-          if (onAiComplete) {
-            onAiComplete();
+          if (action.meta?.requestStatus === "fulfilled") {
+            onAiCompleteRef.current?.({
+              filesModified: Boolean(action.payload?.filesModified),
+            });
           }
         });
       } else {

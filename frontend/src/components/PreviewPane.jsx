@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ExternalLink, MonitorUp, RefreshCw } from 'lucide-react'
 
-export function PreviewPane({ previewUrl }) {
+export function PreviewPane({ previewUrl, refreshKey = 0 }) {
   const [frameKey, setFrameKey] = useState(0)
 
   return (
@@ -25,7 +25,7 @@ export function PreviewPane({ previewUrl }) {
       <div className="min-h-0 flex-1 overflow-hidden rounded-b-md border border-white/10 bg-white">
         {previewUrl ? (
           <iframe
-            key={frameKey}
+            key={`${refreshKey}-${frameKey}`}
             className="h-full w-full border-0"
             src={previewUrl}
             title="Project preview"

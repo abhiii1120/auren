@@ -86,7 +86,6 @@ export function ChatPanel({ projectId, project, initialPrompt, onFilesChanged })
   const scrollRef = useRef(null);
   const textareaRef = useRef(null);
   const initialSentRef = useRef(false);
-  const wasSendingRef = useRef(false);
   const [draft, setDraft] = useState("");
   const [showHistory, setShowHistory] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
@@ -110,13 +109,6 @@ export function ChatPanel({ projectId, project, initialPrompt, onFilesChanged })
     selectConversation,
     sendMessage,
   } = useChat(projectId, { onAiComplete: onFilesChanged });
-
-  useEffect(() => {
-    if (wasSendingRef.current && !isSending) {
-      onFilesChanged?.();
-    }
-    wasSendingRef.current = isSending;
-  }, [isSending, onFilesChanged]);
 
   // Auto-send initial prompt from project creation page if present
   useEffect(() => {

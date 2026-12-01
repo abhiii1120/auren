@@ -61,6 +61,7 @@ export const sendMessage = createAsyncThunk(
         previousConversationId: conversationId,
         conversationId: result.conversationId || conversationId,
         conversationTitle: result.conversationTitle,
+        filesModified: Boolean(result.filesModified),
         messages: result.message ? [result.message] : [],
       };
     } catch (error) {

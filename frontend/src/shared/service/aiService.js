@@ -56,6 +56,7 @@ export const AiService = {
     const conversationTitle = response.headers.get("x-conversation-title");
 
     let accumulatedText = "";
+    let filesModified = false;
 
     if (response.body) {
       const reader = response.body.getReader();
@@ -76,21 +77,31 @@ export const AiService = {
             const raw = line.slice(6);
             if (!raw) continue;
 
+            let eventData = null;
             try {
-              const eventData = JSON.parse(raw);
-              if (eventData.type === "token" && eventData.text) {
-                accumulatedText += eventData.text;
-                onToken?.(eventData.text, accumulatedText);
-              } else if (eventData.type === "done") {
-                if (eventData.content && !accumulatedText) {
-                  accumulatedText = eventData.content;
-                  onToken?.(eventData.content, accumulatedText);
-                }
-              }
+              eventData = JSON.parse(raw);
             } catch {
               // Backward compatibility for raw plain string chunks
               accumulatedText += raw;
               onToken?.(raw, accumulatedText);
+              continue;
+            }
+
+            if (eventData.type === "error") {
+              throw new Error(eventData.message || "AI generation failed");
+            } else if (eventData.type === "token" && eventData.text) {
+              accumulatedText += eventData.text;
+              onToken?.(eventData.text, accumulatedText);
+            } else if (eventData.type === "done") {
+              if (typeof eventData.filesModified === "boolean") {
+                filesModified = eventData.filesModified;
+              } else {
+                filesModified = true;
+              }
+              if (eventData.content && !accumulatedText) {
+                accumulatedText = eventData.content;
+                onToken?.(eventData.content, accumulatedText);
+              }
             }
           }
         }
@@ -100,6 +111,7 @@ export const AiService = {
     return {
       conversationId: newConversationId,
       conversationTitle,
+      filesModified,
       message: {
         _id: `msg-${Date.now()}`,
         author: "ai",
