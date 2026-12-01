@@ -15,6 +15,161 @@ function cleanPath(p: string): string {
   return p.trim().replace(/^[/\\]+/, "");
 }
 
+function findClosingOnSameLine(
+  text: string,
+  start: number,
+  delimiter: string,
+): number {
+  let i = start;
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === "\n" || ch === "\r") return -1;
+    if (ch === "\\") {
+      i += 2;
+      continue;
+    }
+    if (delimiter === "/" && ch === "[") {
+      i += 1;
+      while (i < text.length && text[i] !== "\n" && text[i] !== "\r") {
+        if (text[i] === "\\") {
+          i += 2;
+          continue;
+        }
+        if (text[i] === "]") break;
+        i += 1;
+      }
+      i += 1;
+      continue;
+    }
+    if (ch === delimiter) return i;
+    i += 1;
+  }
+  return -1;
+}
+
+function isRegexStart(text: string, slashIndex: number): boolean {
+  if (slashIndex > 0 && text[slashIndex - 1] === "<") return false;
+  let j = slashIndex - 1;
+  while (j >= 0 && (text[j] === " " || text[j] === "\t")) j -= 1;
+  if (j < 0) return true;
+  const prev = text[j] ?? "";
+  return Boolean(prev) && "([{,;=:!&|?+-*%~^\n\r".includes(prev);
+}
+
+/**
+ * Repairs accidental LLM double-escaped newlines (e.g. `return (\\n    <div`)
+ * in code files while preserving valid `\\n` inside string literals, templates,
+ * regexes, and comments.
+ */
+export function sanitizeCodeContent(filepath: string, content: string): string {
+  if (!/\.(tsx?|jsx?|mjs|cjs|css|scss)$/i.test(filepath)) {
+    return content;
+  }
+  if (!content.includes("\\n")) {
+    return content;
+  }
+
+  const singleLineFile = !content.includes("\n");
+  let out = "";
+  let i = 0;
+
+  while (i < content.length) {
+    const ch = content[i];
+
+    // Line comment
+    if (ch === "/" && content[i + 1] === "/") {
+      const end = content.indexOf("\n", i);
+      if (end === -1) {
+        out += content.slice(i);
+        break;
+      }
+      out += content.slice(i, end + 1);
+      i = end + 1;
+      continue;
+    }
+
+    // Block comment
+    if (ch === "/" && content[i + 1] === "*") {
+      const end = content.indexOf("*/", i + 2);
+      if (end === -1) {
+        out += content.slice(i);
+        break;
+      }
+      out += content.slice(i, end + 2);
+      i = end + 2;
+      continue;
+    }
+
+    // Template literal
+    if (ch === "`") {
+      let j = i + 1;
+      while (j < content.length) {
+        if (content[j] === "\\") {
+          j += 2;
+          continue;
+        }
+        if (content[j] === "`") {
+          j += 1;
+          break;
+        }
+        j += 1;
+      }
+      out += content.slice(i, j);
+      i = j;
+      continue;
+    }
+
+    // Same-line string literals (ignores unmatched JSX apostrophes like Don't)
+    if (ch === '"' || ch === "'") {
+      const end = findClosingOnSameLine(content, i + 1, ch);
+      if (end !== -1) {
+        out += content.slice(i, end + 1);
+        i = end + 1;
+        continue;
+      }
+    }
+
+    // Regex literal
+    if (ch === "/" && isRegexStart(content, i)) {
+      const end = findClosingOnSameLine(content, i + 1, "/");
+      if (end !== -1) {
+        out += content.slice(i, end + 1);
+        i = end + 1;
+        continue;
+      }
+    }
+
+    // Accidental literal `\n` in code position
+    if (ch === "\\" && content[i + 1] === "n") {
+      const before = out.trimEnd();
+      const lastChar = before.at(-1) || "";
+      const after = content.slice(i + 2);
+      const structuralBefore =
+        before.length === 0 ||
+        "({[;,>?:=".includes(lastChar) ||
+        before.endsWith("=>") ||
+        before.endsWith("return") ||
+        before.endsWith("*/");
+      const structuralAfter =
+        /^[ \t]{2,}/.test(after) ||
+        /^[ \t]*(?:<|[})\]]|\b(?:import|export|return|const|let|var|function|default)\b|\r?\n|$)/.test(
+          after,
+        );
+
+      if (singleLineFile || structuralBefore || structuralAfter) {
+        out += "\n";
+        i += 2;
+        continue;
+      }
+    }
+
+    out += ch;
+    i += 1;
+  }
+
+  return out;
+}
+
 /**
  * Normalizes any format the LLM might send into a clean Record<string, string> of { [filepath]: content }
  */
@@ -34,7 +189,7 @@ export function normalizeFilesPayload(raw: unknown): Record<string, string> {
         p.toLowerCase() !== "filename" &&
         p.toLowerCase() !== "lang"
       ) {
-        result[p] = contentVal;
+        result[p] = sanitizeCodeContent(p, contentVal);
       }
     }
   }

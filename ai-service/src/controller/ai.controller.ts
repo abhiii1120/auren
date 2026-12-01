@@ -177,6 +177,13 @@ export async function handleMessageController(
       sanitizedMessages.push(new HumanMessage(req.body.content));
     }
 
+    const FILE_MUTATION_TOOLS = new Set([
+      "create_files",
+      "update_files",
+      "remove_files",
+    ]);
+    let filesModified = false;
+
     const stream = await handleUserMessage(
       sanitizedMessages,
       project.projectId?.toString() || "",
@@ -212,6 +219,13 @@ export async function handleMessageController(
           newMessage instanceof AIMessageChunk ||
           newMessage instanceof AIMessage
         ) {
+          if (
+            newMessage.tool_calls?.some((tc) =>
+              FILE_MUTATION_TOOLS.has(tc.name),
+            )
+          ) {
+            filesModified = true;
+          }
           await MessageModel.create({
             conversationId: conversation.id,
             author: "ai",
@@ -229,6 +243,9 @@ export async function handleMessageController(
               }) || [],
           });
         } else if (newMessage instanceof ToolMessage) {
+          if (newMessage.name && FILE_MUTATION_TOOLS.has(newMessage.name)) {
+            filesModified = true;
+          }
           await MessageModel.create({
             conversationId: conversation.id,
             author: "tool",
@@ -240,10 +257,15 @@ export async function handleMessageController(
       }
     }
 
-    res.write(`data: ${JSON.stringify({ type: "done" })}\n\n`);
+    res.write(
+      `data: ${JSON.stringify({ type: "done", filesModified })}\n\n`,
+    );
     res.end();
   } catch (error) {
     if (res.headersSent) {
+      res.write(
+        `data: ${JSON.stringify({ type: "error", message: (error as Error)?.message || "AI generation failed" })}\n\n`,
+      );
       res.end();
       return;
     }
