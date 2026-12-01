@@ -564,6 +564,7 @@ export function FileExplorer({
   const contextMenuRef = useRef(null);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const moreMenuRef = useRef(null);
+  const [pendingDelete, setPendingDelete] = useState(null);
   const [error, setError] = useState("");
   const [isMutating, setIsMutating] = useState(false);
 
@@ -618,6 +619,14 @@ export function FileExplorer({
 
   useEffect(() => {
     function handleGlobalKeyDown(event) {
+      if (pendingDelete) {
+        if (event.key === "Escape" && !isMutating) {
+          event.preventDefault();
+          setPendingDelete(null);
+        }
+        return;
+      }
+
       if (["INPUT", "TEXTAREA"].includes(event.target?.tagName)) return;
 
       if (event.key === "F2" && selectedNode) {
@@ -631,7 +640,7 @@ export function FileExplorer({
 
     document.addEventListener("keydown", handleGlobalKeyDown);
     return () => document.removeEventListener("keydown", handleGlobalKeyDown);
-  }, [selectedNode, filePaths]);
+  }, [selectedNode, filePaths, pendingDelete, isMutating]);
 
   useEffect(() => {
     const element = containerRef.current;
@@ -766,21 +775,32 @@ export function FileExplorer({
     }
   }
 
-  async function deleteNode(node) {
+  function deleteNode(node) {
     const affectedPaths = filePaths.filter(
       (path) => path === node.id || path.startsWith(`${node.id}/`),
     );
     if (!affectedPaths.length) return;
-    if (!window.confirm(`Delete ${node.name}? This cannot be undone.`)) return;
+    setPendingDelete({ node, affectedPaths });
+  }
+
+  async function confirmDeleteNode() {
+    if (!pendingDelete || isMutating) return;
+    const { node, affectedPaths } = pendingDelete;
 
     setError("");
     setIsMutating(true);
     try {
       await filesApi.remove(runtimeId, affectedPaths);
       onRemove(node.id);
+      setPendingDelete(null);
       await onRefresh();
     } catch (requestError) {
-      setError(requestError.message);
+      setError(
+        requestError?.response?.data?.message ||
+          requestError?.message ||
+          "Failed to delete item.",
+      );
+      setPendingDelete(null);
     } finally {
       setIsMutating(false);
     }
@@ -1116,6 +1136,94 @@ export function FileExplorer({
               </button>
             </>
           )}
+        </div>
+      )}
+
+      {pendingDelete && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px] animate-in fade-in duration-150"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-dialog-title"
+          onClick={() => {
+            if (!isMutating) setPendingDelete(null);
+          }}
+        >
+          <div
+            className="w-full max-w-[380px] overflow-hidden rounded-md border border-ide-menu-border bg-ide-menu text-ide-text-primary shadow-ide-menu animate-in zoom-in-95 duration-150"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-start gap-3 px-4 pt-4 pb-3">
+              <div className="mt-0.5 grid size-8 shrink-0 place-items-center rounded border border-red-500/25 bg-red-500/10 text-red-400">
+                <Trash2 className="size-4" />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <h2
+                    id="delete-dialog-title"
+                    className="text-[13px] font-semibold text-ide-text-title"
+                  >
+                    Delete{" "}
+                    {pendingDelete.node.type === "folder" ? "Folder" : "File"}
+                  </h2>
+                  <button
+                    type="button"
+                    disabled={isMutating}
+                    onClick={() => setPendingDelete(null)}
+                    className="grid size-5 place-items-center rounded text-ide-text-muted transition-colors hover:bg-white/10 hover:text-white disabled:opacity-40 cursor-pointer"
+                    aria-label="Close delete dialog"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </div>
+
+                <p className="mt-1.5 text-[12px] leading-relaxed text-ide-text-secondary">
+                  Are you sure you want to delete{" "}
+                  <span className="inline-block max-w-full truncate rounded border border-ide-border-hairline bg-ide-input px-1.5 py-0.5 align-bottom font-mono text-[11px] text-white">
+                    {pendingDelete.node.name}
+                  </span>
+                  ?
+                </p>
+
+                <p className="mt-1.5 text-[11px] text-ide-text-muted">
+                  {(() => {
+                    if (pendingDelete.node.type !== "folder") {
+                      return "This action cannot be undone.";
+                    }
+                    const visibleCount = pendingDelete.affectedPaths.filter(
+                      (path) => !path.endsWith("/.gitkeep"),
+                    ).length;
+                    return visibleCount > 0
+                      ? `This folder and its ${visibleCount} ${
+                          visibleCount === 1 ? "file" : "files"
+                        } will be permanently deleted.`
+                      : "This empty folder will be permanently deleted.";
+                  })()}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 border-t border-ide-border-hairline bg-ide-sidebar/60 px-4 py-2.5">
+              <button
+                type="button"
+                autoFocus
+                disabled={isMutating}
+                onClick={() => setPendingDelete(null)}
+                className="h-7 rounded-[4px] border border-ide-menu-border bg-transparent px-3 text-[12px] font-medium text-ide-text-primary transition-colors hover:bg-white/8 hover:text-white disabled:opacity-40 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isMutating}
+                onClick={confirmDeleteNode}
+                className="h-7 rounded-[4px] bg-red-600 px-3 text-[12px] font-medium text-white transition-colors hover:bg-red-500 disabled:opacity-50 cursor-pointer"
+              >
+                {isMutating ? "Deleting..." : "Delete"}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </aside>
