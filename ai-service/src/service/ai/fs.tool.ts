@@ -56,46 +56,108 @@ function isRegexStart(text: string, slashIndex: number): boolean {
   return Boolean(prev) && "([{,;=:!&|?+-*%~^\n\r".includes(prev);
 }
 
+function unescapeDoubleEscapedQuotes(text: string): string {
+  let unescapedDouble = 0;
+  let escapedDouble = 0;
+  let unescapedSingle = 0;
+  let escapedSingle = 0;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch !== '"' && ch !== "'") continue;
+    let bs = 0;
+    let j = i - 1;
+    while (j >= 0 && text[j] === "\\") {
+      bs++;
+      j--;
+    }
+    if (ch === '"') {
+      if (bs % 2 === 0) unescapedDouble++;
+      else escapedDouble++;
+    } else {
+      if (bs % 2 === 0) unescapedSingle++;
+      else escapedSingle++;
+    }
+  }
+
+  let result = text;
+
+  const doubleQuotesLookEscaped =
+    (escapedDouble >= 2 && unescapedDouble === 0) ||
+    (escapedDouble >= 4 &&
+      (/^\s*\\"(?:use client|use server)\\"/.test(result) ||
+        /\b(?:import|from)\s+\\"/.test(result)));
+
+  if (doubleQuotesLookEscaped) {
+    result = result.replace(/(\\+)"/g, (_, backslashes: string) => {
+      if (backslashes.length % 2 === 1) {
+        return "\\".repeat(Math.floor(backslashes.length / 2)) + '"';
+      }
+      return backslashes + '"';
+    });
+  }
+
+  const singleQuotesLookEscaped =
+    escapedSingle >= 2 &&
+    unescapedSingle === 0 &&
+    (/^\s*\\'(?:use client|use server)\\'/.test(result) ||
+      /\b(?:import|from)\s+\\'/.test(result));
+
+  if (singleQuotesLookEscaped) {
+    result = result.replace(/(\\+)'/g, (_, backslashes: string) => {
+      if (backslashes.length % 2 === 1) {
+        return "\\".repeat(Math.floor(backslashes.length / 2)) + "'";
+      }
+      return backslashes + "'";
+    });
+  }
+
+  return result;
+}
+
 /**
- * Repairs accidental LLM double-escaped newlines (e.g. `return (\\n    <div`)
- * in code files while preserving valid `\\n` inside string literals, templates,
- * regexes, and comments.
+ * Repairs accidental LLM double-escaping (e.g. `\\"use client\\"` and
+ * `return (\\n    <div`) in code/config files while preserving valid escapes
+ * inside string literals, templates, regexes, and comments.
  */
 export function sanitizeCodeContent(filepath: string, content: string): string {
-  if (!/\.(tsx?|jsx?|mjs|cjs|css|scss)$/i.test(filepath)) {
-    return content;
-  }
-  if (!content.includes("\\n")) {
+  if (!/\.(tsx?|jsx?|mjs|cjs|css|scss|json)$/i.test(filepath)) {
     return content;
   }
 
-  const singleLineFile = !content.includes("\n");
+  const normalizedQuotes = unescapeDoubleEscapedQuotes(content);
+
+  if (!normalizedQuotes.includes("\\n")) {
+    return normalizedQuotes;
+  }
+
+  const singleLineFile = !normalizedQuotes.includes("\n");
   let out = "";
   let i = 0;
 
-  while (i < content.length) {
-    const ch = content[i];
+  while (i < normalizedQuotes.length) {
+    const ch = normalizedQuotes[i];
 
     // Line comment
-    if (ch === "/" && content[i + 1] === "/") {
-      const end = content.indexOf("\n", i);
+    if (ch === "/" && normalizedQuotes[i + 1] === "/") {
+      const end = normalizedQuotes.indexOf("\n", i);
       if (end === -1) {
-        out += content.slice(i);
+        out += normalizedQuotes.slice(i);
         break;
       }
-      out += content.slice(i, end + 1);
+      out += normalizedQuotes.slice(i, end + 1);
       i = end + 1;
       continue;
     }
 
     // Block comment
-    if (ch === "/" && content[i + 1] === "*") {
-      const end = content.indexOf("*/", i + 2);
+    if (ch === "/" && normalizedQuotes[i + 1] === "*") {
+      const end = normalizedQuotes.indexOf("*/", i + 2);
       if (end === -1) {
-        out += content.slice(i);
+        out += normalizedQuotes.slice(i);
         break;
       }
-      out += content.slice(i, end + 2);
+      out += normalizedQuotes.slice(i, end + 2);
       i = end + 2;
       continue;
     }
@@ -103,56 +165,56 @@ export function sanitizeCodeContent(filepath: string, content: string): string {
     // Template literal
     if (ch === "`") {
       let j = i + 1;
-      while (j < content.length) {
-        if (content[j] === "\\") {
+      while (j < normalizedQuotes.length) {
+        if (normalizedQuotes[j] === "\\") {
           j += 2;
           continue;
         }
-        if (content[j] === "`") {
+        if (normalizedQuotes[j] === "`") {
           j += 1;
           break;
         }
         j += 1;
       }
-      out += content.slice(i, j);
+      out += normalizedQuotes.slice(i, j);
       i = j;
       continue;
     }
 
     // Same-line string literals (ignores unmatched JSX apostrophes like Don't)
     if (ch === '"' || ch === "'") {
-      const end = findClosingOnSameLine(content, i + 1, ch);
+      const end = findClosingOnSameLine(normalizedQuotes, i + 1, ch);
       if (end !== -1) {
-        out += content.slice(i, end + 1);
+        out += normalizedQuotes.slice(i, end + 1);
         i = end + 1;
         continue;
       }
     }
 
     // Regex literal
-    if (ch === "/" && isRegexStart(content, i)) {
-      const end = findClosingOnSameLine(content, i + 1, "/");
+    if (ch === "/" && isRegexStart(normalizedQuotes, i)) {
+      const end = findClosingOnSameLine(normalizedQuotes, i + 1, "/");
       if (end !== -1) {
-        out += content.slice(i, end + 1);
+        out += normalizedQuotes.slice(i, end + 1);
         i = end + 1;
         continue;
       }
     }
 
     // Accidental literal `\n` in code position
-    if (ch === "\\" && content[i + 1] === "n") {
+    if (ch === "\\" && normalizedQuotes[i + 1] === "n") {
       const before = out.trimEnd();
       const lastChar = before.at(-1) || "";
-      const after = content.slice(i + 2);
+      const after = normalizedQuotes.slice(i + 2);
       const structuralBefore =
         before.length === 0 ||
-        "({[;,>?:=".includes(lastChar) ||
+        "({[});,>?:=".includes(lastChar) ||
         before.endsWith("=>") ||
         before.endsWith("return") ||
         before.endsWith("*/");
       const structuralAfter =
         /^[ \t]{2,}/.test(after) ||
-        /^[ \t]*(?:<|[})\]]|\b(?:import|export|return|const|let|var|function|default)\b|\r?\n|$)/.test(
+        /^[ \t]*(?:<|[})\]]|\b(?:import|export|return|const|let|var|function|default|if|else|for|while|type|interface)\b|\r?\n|$)/.test(
           after,
         );
 
@@ -331,12 +393,20 @@ export const getFilesTool = tool(
   async (input: any, config: ToolRuntime): Promise<string> => {
     const filenames = normalizeFilenamesPayload(input?.filenames ?? input?.files ?? input);
     if (filenames.length === 0) {
-      return JSON.stringify({ error: "No valid filenames provided." });
+      return "Error: No valid filenames provided.";
     }
     const response = await getFileServer(config).get<FilesResponse>("/files", {
       params: { filenames: filenames.join(",") },
     });
-    return JSON.stringify(response.data.files);
+    const filesMap = response.data.files;
+    if (filesMap && typeof filesMap === "object" && !Array.isArray(filesMap)) {
+      const entries = Object.entries(filesMap);
+      if (entries.length === 0) return "No files found.";
+      return entries
+        .map(([filename, fileContent]) => `=== FILE: ${filename} ===\n${fileContent}`)
+        .join("\n\n");
+    }
+    return JSON.stringify(filesMap);
   },
   {
     name: "get_files",

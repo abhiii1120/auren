@@ -25,7 +25,7 @@ export async function createPod(podName:string, projectId:string){
             initContainers:[
                 {
                     name:'init-container',
-                    image:'nextjs-boilerplate',
+                    image:'358991259497.dkr.ecr.ap-southeast-2.amazonaws.com/nextjs-boilerplate',
                     command: ['sh', '-c', 'mkdir -p /app-copy && cp -r /app/* /app-copy'],
                     volumeMounts:[
                         {
@@ -38,7 +38,7 @@ export async function createPod(podName:string, projectId:string){
             containers:[
                 {
                     name:'nextjs-container',
-                    image:'nextjs-boilerplate',
+                    image:'358991259497.dkr.ecr.ap-southeast-2.amazonaws.com/nextjs-boilerplate',
                     ports:[
                         {
                             containerPort:3000
@@ -63,7 +63,7 @@ export async function createPod(podName:string, projectId:string){
                 },
                 {
                     name:'file-server-container',
-                    image:'express-file-server',
+                    image:' 358991259497.dkr.ecr.ap-southeast-2.amazonaws.com/express-file-server',
                     ports:[
                         {
                             containerPort:8080
@@ -89,7 +89,7 @@ export async function createPod(podName:string, projectId:string){
                 },
                 {
                     name:'sync-container',
-                    image:'sync-service',
+                    image:'358991259497.dkr.ecr.ap-southeast-2.amazonaws.com/sync-service',
                     env:[
                         {
                             name:'PROJECT_ID',
