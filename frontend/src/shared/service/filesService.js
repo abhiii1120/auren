@@ -24,7 +24,7 @@ function filesQuery(paths) {
 async function runtimeRequest(runtimeId, path, options = {}) {
   const { body, data, ...restOptions } = options;
   const response = await httpClient.request({
-    url: runtimePath(runtimeId, path),
+    url: `/runtime/${runtimeId}${path}`,
     ...restOptions,
     skipAuth: true,
     data: data ?? body,

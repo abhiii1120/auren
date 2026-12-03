@@ -71,7 +71,7 @@ function queueRefresh() {
  * attach the token to outgoing requests
  * before any request leaves, this runs.
  * it copies the config, and if we have a token in memory, it stamps Authorization: Bearer <token> onto the request headers.
- * in simple words if we have token then attach it. 
+ * in simple words if we have token then attach it.
  * Unless the request explicitly passes { skipAuth: true }.
  */
 httpClient.interceptors.request.use((config) => {
