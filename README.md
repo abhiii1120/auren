@@ -166,13 +166,13 @@ loveable/
 ├── sync-service/              # Pod sidecar bootstrapping from & debounced-syncing to AWS S3
 ├── nextjs-boilerplate/        # Next.js 16 + Tailwind v4 starter image used inside sandbox pods
 ├── k8s/                       # Kubernetes Deployments, ClusterIP Services, Ingress, RBAC, Secrets
-└── skaffold-eks.yml           # Skaffold v4beta13 config for building & deploying to AWS ECR/EKS
+└── skaffold.yml               # Local Skaffold v4beta13 dev config (Docker Desktop K8s + file sync)
 ```
 
 | Service / Component | Port (Container → K8s Service) | Replicas (K8s) | Health Endpoints | Core Responsibilities |
 | :--- | :--- | :--- | :--- | :--- |
 | **`frontend`** | `5173` (dev) / S3+CF (prod) | Static | — | Auth UI, project dashboard, Monaco editor, `react-arborist` file tree, live preview pane, SSE AI chat panel |
-| **`auth-service`** | `4000` → `80` | `2` | `/_status/healthz` | User registration/login (`bcryptjs`), 15m JWT access token + 7d HTTP-only refresh cookie, `/me` profile |
+| **`auth-service`** | `4000` → `80` | `1` (local) / `2` (prod) | `/_status/healthz` | User registration/login (`bcryptjs`), 15m JWT access token + 7d HTTP-only refresh cookie, `/me` profile |
 | **`project-service`** | `3000` → `80` | `1` | `/_status/healthz`, `/_status/readyz` | Project CRUD, K8s Pod/Service provisioning, `*.preview.*` & `*.file-system.*` reverse proxy, Redis idle reaper, RabbitMQ publisher |
 | **`ai-service`** | `3001` → `80` | `1` | `/_status/healthz`, `/_status/readyz` | RabbitMQ consumer (`project_created`), conversation/message persistence, SSE streaming LangGraph agent + 5 file tools |
 | **`express-file-server`** | `8080` → `8000` (per-pod) | Per-project sidecar | `/health` | Reads file trees and reads/creates/updates/deletes files inside `/app` with path-escape validation |
@@ -361,15 +361,28 @@ npm install
 npm run dev
 ```
 
-### 4. Run Backend Services (Standalone Dev or Local K8s)
-- **Option A — Individual Services (for fast backend iteration)**: Run `npm install && npm run dev` inside `auth-service/`, `project-service/`, and `ai-service/` with their `.env` files configured (see `project-service/.env.example`), noting that `project-service` pod creation requires a valid kubeconfig context.
-- **Option B — Local Kubernetes**: Create a local `skaffold.yaml` with `build.local.push: false` and `imagePullPolicy: IfNotPresent` pointing to `k8s/` manifests, then run `skaffold dev`.
+### 4. Run Backend Services in Local Kubernetes (Recommended)
+The repository includes [`skaffold.yml`](skaffold.yml) configured to build all 6 images locally (`push: false`, `imagePullPolicy: IfNotPresent`), enable `tsx watch` hot-sync for `auth-service` and `project-service`, tag `nextjs-boilerplate:latest`, `express-file-server:latest`, and `sync-service:latest` for dynamically spawned sandbox pods, and apply all [`k8s/`](k8s/ingress.yml) manifests (`rbac.yml`, `secrets.yml`, Deployments, Services, Ingress):
+
+```bash
+# Option A: Deploy once and keep pods running in Docker Desktop K8s (persists after exit)
+skaffold run
+
+# Then forward ingress-nginx port 80 -> localhost:80
+kubectl port-forward -n ingress-nginx svc/ingress-nginx-controller 80:80
+
+# Option B: Active backend dev with live file sync + automatic port-forward on 80
+skaffold dev --port-forward --cleanup=false
+```
+
+Once pods are `Running`, open `http://localhost:5173` in your browser.
+- **Standalone Dev Alternative**: You can also run `npm run dev` individually inside `auth-service/`, `project-service/`, and `ai-service/` with `.env` files configured (see `project-service/.env.example`), noting that `project-service` pod creation requires an active Kubernetes cluster context.
 
 ---
 
 ## AWS EKS & CloudFront Deployment Guide
 
-This project is configured for deployment in **`ap-southeast-2` (Sydney)** via [`skaffold-eks.yml`](skaffold-eks.yml), with the React frontend served via **AWS S3 + CloudFront**.
+This project was deployed to **`ap-southeast-2` (Sydney)** with AWS EKS + S3 + CloudFront. (The repository's current manifests and `skaffold.yml` are configured for local Docker Desktop Kubernetes; to deploy to EKS, point image fields in `k8s/*-deployment.yml`, `project-service/src/service/kubernetes.service.ts`, and a production `skaffold-eks.yml` to your ECR URIs.)
 
 ### 1. Create IAM User & Configure AWS CLI
 Create a dedicated CLI IAM user with policies covering EKS, EC2, VPC, CloudFormation, IAM, ECR, S3, CloudFront, and ACM, then authenticate locally:
@@ -507,7 +520,6 @@ Real issues addressed during AWS EKS + CloudFront deployment:
 4. **CloudFront `/api/*` Returning 405 or S3 HTML**: Ensure the `/api/*` CloudFront behavior allows all HTTP methods (`POST`, `PATCH`, `DELETE`, etc.), uses `CachingDisabled`, and attaches `AllViewer` so auth cookies and bodies are forwarded.
 5. **Metrics Server `MissingEndpoints`**: On EKS, patch `metrics-server` in `kube-system` to include `--kubelet-insecure-tls` and ensure the Service selector matches `{"k8s-app": "metrics-server"}`.
 6. **Cluster Autoscaler Not Scaling**: Verify `--node-group-auto-discovery=asg:tag=k8s.io/cluster-autoscaler/enabled,k8s.io/cluster-autoscaler/<ACTUAL-CLUSTER-NAME>` matches your real EKS cluster name.
-7. **Repo-Specific Manifest Checklist**:
-   - `k8s/rbac.yml` is not listed in `skaffold-eks.yml`'s `manifests.rawYaml` — apply it explicitly (`kubectl apply -f k8s/rbac.yml`) so `project-deployment` has its `resource-manager` ServiceAccount.
-   - `skaffold-eks.yml` references `dockerfile: Dockerfile` for `auth-service` while the file is named `auth-service/dockerfile` (keep casing consistent on case-sensitive Linux build hosts).
-   - `project-service/src/service/kubernetes.service.ts` currently includes a leading space in the `file-server-container` image string and hardcodes `http://<runtimeId>.preview.localhost` in `project.service.ts`; update both when cutting over to a custom production domain.
+7. **Local vs Production Notes**:
+   - The repo is currently configured for local Docker Desktop Kubernetes (`skaffold.yml`, `imagePullPolicy: IfNotPresent`, local image names, `*.preview.localhost`).
+   - When deploying to EKS, switch image names to ECR URIs, set `imagePullPolicy: Always` (or sha256 digest tags), and update `k8s/ingress.yml` + `project-service/src/service/project.service.ts` preview URLs to your production domain.

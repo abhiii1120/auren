@@ -47,7 +47,7 @@ export function parseFilenamesQuery(value: string): string[] {
     .filter(Boolean);
 
   if (names.length === 0) {
-    throw new HttpError(4000, "Query parameter 'filenames' is required");
+    throw new HttpError(400, "Query parameter 'filenames' is required");
   }
 
   return names;

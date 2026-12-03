@@ -1,0 +1,116 @@
+apiVersion: skaffold/v4beta13
+kind: Config
+metadata:
+  name: auren-local
+
+build:
+  local:
+    push: false
+  artifacts:
+    - image: ai-service
+      context: ai-service
+      docker:
+        dockerfile: dockerfile
+
+    - image: auth-service
+      context: auth-service
+      docker:
+        dockerfile: dockerfile
+      sync:
+        manual:
+          - src: "src/**/*.ts"
+            dest: /app/src
+
+    - image: project-service
+      context: project-service
+      docker:
+        dockerfile: dockerfile
+      sync:
+        manual:
+          - src: "src/**/*.ts"
+            dest: /app/src
+
+    - image: express-file-server
+      context: express-file-server
+      docker:
+        dockerfile: dockerfile
+      hooks:
+        after:
+          - command:
+              [
+                "powershell",
+                "-NoProfile",
+                "-Command",
+                "docker tag $env:SKAFFOLD_IMAGE express-file-server:latest",
+              ]
+            os: [windows]
+          - command:
+              [
+                "sh",
+                "-c",
+                "docker tag $SKAFFOLD_IMAGE express-file-server:latest",
+              ]
+            os: [darwin, linux]
+
+    - image: nextjs-boilerplate
+      context: nextjs-boilerplate
+      docker:
+        dockerfile: dockerfile
+      hooks:
+        after:
+          - command:
+              [
+                "powershell",
+                "-NoProfile",
+                "-Command",
+                "docker tag $env:SKAFFOLD_IMAGE nextjs-boilerplate:latest",
+              ]
+            os: [windows]
+          - command:
+              [
+                "sh",
+                "-c",
+                "docker tag $SKAFFOLD_IMAGE nextjs-boilerplate:latest",
+              ]
+            os: [darwin, linux]
+
+    - image: sync-service
+      context: sync-service
+      docker:
+        dockerfile: dockerfile
+      hooks:
+        after:
+          - command:
+              [
+                "powershell",
+                "-NoProfile",
+                "-Command",
+                "docker tag $env:SKAFFOLD_IMAGE sync-service:latest",
+              ]
+            os: [windows]
+          - command:
+              [
+                "sh",
+                "-c",
+                "docker tag $SKAFFOLD_IMAGE sync-service:latest",
+              ]
+            os: [darwin, linux]
+
+manifests:
+  rawYaml:
+    - k8s/rbac.yml
+    - k8s/secrets.yml
+    - k8s/ai-deployment.yml
+    - k8s/ai-service.yml
+    - k8s/auth-deployment.yml
+    - k8s/auth-service.yml
+    - k8s/project-deployment.yml
+    - k8s/project-service.yml
+    - k8s/ingress.yml
+
+portForward:
+  - resourceType: service
+    resourceName: ingress-nginx-controller
+    namespace: ingress-nginx
+    port: 80
+    localPort: 80

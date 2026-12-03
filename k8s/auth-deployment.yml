@@ -5,7 +5,7 @@ metadata:
   labels:
     name:  auth-deployment
 spec:
-  replicas: 2
+  replicas: 1
   selector:
     matchLabels:
       app: auth
@@ -15,9 +15,9 @@ spec:
         app: auth
     spec:
       containers:
-      - image:  358991259497.dkr.ecr.ap-southeast-2.amazonaws.com/auth-service
+      - image: auth-service
         name:  auth-main
-        imagePullPolicy: Always
+        imagePullPolicy: IfNotPresent
         resources:
           requests:
             cpu: "120m"
