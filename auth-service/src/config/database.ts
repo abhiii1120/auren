@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
-import { env } from './env';
-import logger from './logger';
+import { env } from './env.js';
+import logger from './logger.js';
 
 export async function connectDatabase() {
     if(mongoose.connection.readyState === 1){

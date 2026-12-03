@@ -25,7 +25,8 @@ export async function createPod(podName:string, projectId:string){
             initContainers:[
                 {
                     name:'init-container',
-                    image:'358991259497.dkr.ecr.ap-southeast-2.amazonaws.com/nextjs-boilerplate',
+                    image:'nextjs-boilerplate:latest',
+                    imagePullPolicy:'IfNotPresent',
                     command: ['sh', '-c', 'mkdir -p /app-copy && cp -r /app/* /app-copy'],
                     volumeMounts:[
                         {
@@ -38,7 +39,8 @@ export async function createPod(podName:string, projectId:string){
             containers:[
                 {
                     name:'nextjs-container',
-                    image:'358991259497.dkr.ecr.ap-southeast-2.amazonaws.com/nextjs-boilerplate',
+                    image:'nextjs-boilerplate:latest',
+                    imagePullPolicy:'IfNotPresent',
                     ports:[
                         {
                             containerPort:3000
@@ -46,8 +48,8 @@ export async function createPod(podName:string, projectId:string){
                     ],
                     resources:{
                         requests:{
-                            memory:'1024Mi',
-                            cpu:'500m'
+                            memory:'256Mi',
+                            cpu:'200m'
                         },
                         limits:{
                             memory:'2048Mi',
@@ -63,7 +65,8 @@ export async function createPod(podName:string, projectId:string){
                 },
                 {
                     name:'file-server-container',
-                    image:' 358991259497.dkr.ecr.ap-southeast-2.amazonaws.com/express-file-server',
+                    image:'express-file-server:latest',
+                    imagePullPolicy:'IfNotPresent',
                     ports:[
                         {
                             containerPort:8080
@@ -71,8 +74,8 @@ export async function createPod(podName:string, projectId:string){
                     ],
                     resources:{
                         requests:{
-                            memory:'512Mi',
-                            cpu:'250m'
+                            memory:'128Mi',
+                            cpu:'100m'
                         },
                         limits:{
                             memory:'1024Mi',
@@ -89,7 +92,8 @@ export async function createPod(podName:string, projectId:string){
                 },
                 {
                     name:'sync-container',
-                    image:'358991259497.dkr.ecr.ap-southeast-2.amazonaws.com/sync-service',
+                    image:'sync-service:latest',
+                    imagePullPolicy:'IfNotPresent',
                     env:[
                         {
                             name:'PROJECT_ID',
@@ -116,8 +120,8 @@ export async function createPod(podName:string, projectId:string){
                     ],
                     resources:{
                         requests:{
-                            memory:'256Mi',
-                            cpu:'100m'
+                            memory:'64Mi',
+                            cpu:'50m'
                         },
                         limits:{
                             memory:'512Mi',

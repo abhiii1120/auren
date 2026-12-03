@@ -15,8 +15,8 @@ spec:
         app:  ai
     spec:
       containers:
-      - image:  358991259497.dkr.ecr.ap-southeast-2.amazonaws.com/ai-service
-        imagePullPolicy: Always
+      - image: ai-service
+        imagePullPolicy: IfNotPresent
         name:  ai-service-container
         resources:
           requests:

@@ -11,10 +11,10 @@ let app = createApp();
 async function startServer(){
     await connectDatabase();
     await connectToMessageBroker();
+    await startIdleReaper();
     app.listen(env.PORT,() => {
         console.log("Project server is running on port",env.PORT);
     })
 }
 
-startServer();
-await startIdleReaper();
+void startServer();
