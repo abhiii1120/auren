@@ -27,8 +27,8 @@ The platform is engineered with a decoupled microservices backend deployed on **
 - **Per-Project Isolated Kubernetes Sandbox Pods**: Every project launches into its own Kubernetes Pod containing a Next.js dev server, an Express file-server sidecar, and a real-time S3 sync sidecar sharing an `emptyDir` volume.
 - **Persistent Workspaces Across Ephemeral Pods**: On pod startup, `sync-service` restores the project from AWS S3 (or seeds S3 from the Next.js boilerplate on first launch) and continuously debounces local edits back to S3.
 - **Redis-Powered Idle Pod Reaper**: Tracks preview and file-server activity in Redis using keyspace expiration events (`__keyevent@<db>__:expired`). Idle sandbox pods are automatically torn down after inactivity (default: 10 minutes) and seamlessly relaunched on the next visit.
-- **Full Browser IDE**: Built with `@monaco-editor/react` (custom `auren-dark` theme), `react-arborist` file explorer (create, rename, relocate, delete files/folders), split/toggleable code & live preview panes, and streaming AI chat history.
-- **Production-Grade Auth & Resilience**: In-memory JWT access tokens (mitigating XSS storage risks) paired with HTTP-only refresh token cookies, deduplicated 401 refresh queuing, and automatic LLM model fallback (`gemini-3.8-flash` → `gemini-3.6-flash` → `gemini-3.5-flash-lite`).
+- **Full Browser IDE & Workspace Management**: Built with `@monaco-editor/react` (custom `auren-dark` theme), `react-arborist` file explorer (create, rename, relocate, delete files/folders), split/toggleable code & live preview panes, inline project & conversation rename/delete controls, and route/component code splitting.
+- **Production-Grade Auth & Access Control**: In-memory JWT access tokens (mitigating XSS storage risks) paired with HTTP-only refresh token cookies, deduplicated 401 refresh queuing, JWT + ownership verification on the `*.file-system.*` proxy, and automatic LLM model fallback (`gemini-3.8-flash` → `gemini-3.6-flash` → `gemini-3.5-flash-lite`).
 
 ---
 
@@ -61,10 +61,11 @@ Instead of executing user-editable Next.js apps inside shared application server
 +-------------------------------------------------------------------------+
 ```
 
-### 2. Dynamic Subdomain & Runtime Proxying
+### 2. Dynamic Subdomain & Runtime Proxying (With File-System Auth)
 `project-service` acts as both the project lifecycle controller and the dynamic L7 reverse proxy for sandbox pods:
-- **Preview & File-System Host Routing**: Requests matching `*.preview.*` or `*.file-system.*` are intercepted before API routes, mapped by subdomain (`<runtimeId>`), and forwarded via cached `http-proxy-middleware` instances to `http://nextjs-service-<runtimeId>` (port `80` for Next.js preview, port `8000` for `express-file-server`).
-- **Vite Dev Proxy Support**: During local frontend development, `frontend/vite.config.js` rewrites `/runtime/<runtimeId>/*` requests and injects `Host: <runtimeId>.file-system.localhost` so the IDE can talk to sandbox file servers without CORS issues.
+- **Preview & File-System Host Routing**: Requests matching `*.preview.*` or `*.file-system.*` are intercepted before API routes, mapped by subdomain (`<runtimeId>`), and forwarded via cached `http-proxy-middleware` instances to `http://nextjs-service-<runtimeId>` (port `80` for Next.js preview, port `8000` for `express-file-server`) with `502` error handling when a pod is still starting.
+- **JWT + Ownership Authorization on `*.file-system.*`**: Before proxying any file-tree or file CRUD request, `authorizeFileSystemRequest` verifies the `Authorization: Bearer <token>` JWT against `ACCESS_TOKEN_SECRET` and confirms in MongoDB that the authenticated user owns the target project (`401`/`403`/`404`).
+- **Vite Dev Proxy Support**: During local frontend development, `frontend/vite.config.js` rewrites `/runtime/<runtimeId>/*` requests and injects `Host: <runtimeId>.file-system.localhost` while preserving auth headers so the IDE can talk to sandbox file servers securely without CORS issues.
 
 ### 3. Cost-Efficient Ephemeral Compute via Redis Idle Reaper
 Running Next.js dev pods (`1024Mi`–`2048Mi` memory limit each) indefinitely for inactive projects wastes cluster capacity.
@@ -74,7 +75,8 @@ Running Next.js dev pods (`1024Mi`–`2048Mi` memory limit each) indefinitely fo
 - Because `sync-service` continuously syncs files to S3, reopening the project simply relaunches the pod and restores the exact codebase.
 
 ### 4. Event-Driven Decoupling with RabbitMQ
-When a user creates a project via `POST /api/projects`, `project-service` persists it to its MongoDB database and publishes a `{ projectId, userId }` event to a durable `project_created` RabbitMQ queue (`amqplib`). `ai-service` consumes that queue asynchronously (`setupConsumers`) to initialize its own project metadata record—keeping service databases independent.
+- **Project Creation (`project_created`)**: When a user creates a project via `POST /api/projects`, `project-service` persists it to MongoDB and publishes `{ projectId, userId }` to the durable `project_created` queue (`amqplib`). `ai-service` consumes that queue asynchronously (`setupConsumers`) to initialize its own project metadata record.
+- **Cascading Project Deletion (`project_deleted`)**: When a user deletes a project via `DELETE /api/projects/:projectId`, `project-service` removes the project, deletes its Kubernetes Pod and ClusterIP Service, clears Redis tracking/proxy caches (`stopTracking`), and publishes `project_deleted`. `ai-service` consumes it to delete its matching project record, conversations, and messages—keeping service databases independent and consistent.
 
 ### 5. Reliable AI Agent Tool-Calling & SSE Streaming (`ai-service`)
 LLM tool-calling over complex React/Next.js files can fail due to malformed payloads or strict provider message rules. `ai-service` addresses this with:
@@ -83,10 +85,13 @@ LLM tool-calling over complex React/Next.js files can fail due to malformed payl
 - **Model Fallback & Structured Outputs**: `mainAgent` uses `modelFallbackMiddleware` (`gemini-3.8-flash` → `gemini-3.6-flash` → `gemini-3.5-flash-lite`), while `getConversationTitle` uses Zod-validated structured outputs to auto-name new chats.
 - **LangSmith Observability**: Configured via environment variables in `k8s/ai-deployment.yml` to trace agent steps, latency, and tool calls.
 
-### 6. Dual-Origin Single-Domain Cloud Deployment (AWS EKS + S3 + CloudFront)
-To serve the React SPA globally at low cost while keeping backend APIs and dynamic sandboxes on EKS:
-- The static Vite build (`frontend/dist`) is hosted on **AWS S3** behind **CloudFront** (with custom `403`/`404` → `/index.html` responses for React Router).
-- CloudFront routes `/api/*` requests to the **EKS nginx Ingress Load Balancer** origin (`CachingDisabled`, `AllViewer` origin request policy, all HTTP methods enabled), keeping frontend and API under a single origin so HTTP-only refresh cookies work seamlessly.
+### 6. Code-Split React + Vite Frontend & Dual-Origin Cloud Deployment
+- **Route, Pane & Vendor Code Splitting (`frontend/`)**:
+  - Routes (`Login`, `Register`, `ProjectsPage`, `WorkspacePage`), heavy IDE panes (`FileExplorer` with `react-arborist`, `CodeEditorPane` with `@monaco-editor/react`, `PreviewPane`, `ChatPanel` with `react-markdown`), and the `AeroShards` WebGPU shader (`vgpu`) are lazy-loaded via `React.lazy` + `Suspense`.
+  - `frontend/vite.config.js` splits stable dependencies (`react-vendor`, `state-network`, `motion-vendor`) via `build.rolldownOptions.output.codeSplitting`, keeping the initial entry chunk at `~51 kB` (`~18 kB` gzip) with zero bundle-size warnings.
+- **Dual-Origin Single-Domain Cloud Deployment (AWS EKS + S3 + CloudFront)**:
+  - The static Vite build (`frontend/dist`) is hosted on **AWS S3** behind **CloudFront** (with custom `403`/`404` → `/index.html` responses for React Router).
+  - CloudFront routes `/api/*` requests to the **EKS nginx Ingress Load Balancer** origin (`CachingDisabled`, `AllViewer` origin request policy, all HTTP methods enabled), keeping frontend and API under a single origin so HTTP-only refresh cookies work seamlessly.
 
 ---
 
@@ -120,7 +125,7 @@ flowchart TB
     subgraph Managed["External Managed Services"]
         Mongo["MongoDB Atlas\n(AUTH_DB, PROJECT_DB, AI_DB)"]
         Redis["Managed Redis / Redis Cloud\n(Idle TTL & Keyspace Events)"]
-        Rabbit["CloudAMQP / RabbitMQ\n(project_created queue)"]
+        Rabbit["CloudAMQP / RabbitMQ\n(project_created & project_deleted)"]
         S3Sync["AWS S3 (loveable-sync-bucket)\n(projects/<projectId>/)"]
         Gemini["Google Gemini API\n+ LangSmith Tracing"]
     end
@@ -171,10 +176,10 @@ loveable/
 
 | Service / Component | Port (Container → K8s Service) | Replicas (K8s) | Health Endpoints | Core Responsibilities |
 | :--- | :--- | :--- | :--- | :--- |
-| **`frontend`** | `5173` (dev) / S3+CF (prod) | Static | — | Auth UI, project dashboard, Monaco editor, `react-arborist` file tree, live preview pane, SSE AI chat panel |
+| **`frontend`** | `5173` (dev) / S3+CF (prod) | Static | — | Code-split Auth UI, project management (create/rename/delete), Monaco editor, `react-arborist` file tree, live preview pane, SSE AI chat with conversation rename/delete |
 | **`auth-service`** | `4000` → `80` | `1` (local) / `2` (prod) | `/_status/healthz` | User registration/login (`bcryptjs`), 15m JWT access token + 7d HTTP-only refresh cookie, `/me` profile |
-| **`project-service`** | `3000` → `80` | `1` | `/_status/healthz`, `/_status/readyz` | Project CRUD, K8s Pod/Service provisioning, `*.preview.*` & `*.file-system.*` reverse proxy, Redis idle reaper, RabbitMQ publisher |
-| **`ai-service`** | `3001` → `80` | `1` | `/_status/healthz`, `/_status/readyz` | RabbitMQ consumer (`project_created`), conversation/message persistence, SSE streaming LangGraph agent + 5 file tools |
+| **`project-service`** | `3000` → `80` | `1` | `/_status/healthz`, `/_status/readyz` | Project CRUD (with K8s Pod/Service cleanup on delete), K8s sandbox provisioning, JWT-authenticated `*.file-system.*` & `*.preview.*` proxy, Redis idle reaper, RabbitMQ publisher |
+| **`ai-service`** | `3001` → `80` | `1` | `/_status/healthz`, `/_status/readyz` | RabbitMQ consumers (`project_created`, `project_deleted`), conversation/message CRUD, SSE streaming LangGraph agent + 5 file tools |
 | **`express-file-server`** | `8080` → `8000` (per-pod) | Per-project sidecar | `/health` | Reads file trees and reads/creates/updates/deletes files inside `/app` with path-escape validation |
 | **`sync-service`** | — (worker) | Per-project sidecar | — | Restores project files from S3 on boot (or uploads boilerplate) and debounces `chokidar` changes to S3 |
 | **`nextjs-boilerplate`** | `3000` → `80` (per-pod) | Per-project init + app | — | Base Next.js 16 + React 19 + TypeScript + Tailwind CSS v4 app template edited by the user/AI |
