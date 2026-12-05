@@ -5,6 +5,8 @@ import {
   addLocalConversation,
   addLocalMessage,
   updateStreamingMessage,
+  renameLocalConversation,
+  removeLocalConversation,
   reset,
   setActive,
 } from "../state/chatSlice";
@@ -12,6 +14,8 @@ import {
   fetchConversations,
   fetchMessages,
   createConversation as createConversationThunk,
+  renameConversation as renameConversationThunk,
+  deleteConversation as deleteConversationThunk,
   sendMessage as sendMessageThunk,
 } from "../state/chatThunk";
 
@@ -109,11 +113,57 @@ export const useChat = (projectId, options = {}) => {
     (conversationId) => {
       dispatch(setActive(conversationId));
       // Only fetch if we haven't loaded this conversation yet.
-      if (AiService.enabled && !messagesByConversation[conversationId]) {
+      if (
+        AiService.enabled &&
+        !conversationId.startsWith("local-") &&
+        !messagesByConversation[conversationId]
+      ) {
         dispatch(fetchMessages(conversationId));
       }
     },
     [dispatch, messagesByConversation],
+  );
+
+  const renameConversation = useCallback(
+    async (conversationId, rawTitle) => {
+      const title = rawTitle?.trim();
+      if (!conversationId || !title) return false;
+
+      if (conversationId.startsWith("local-") || !AiService.enabled) {
+        dispatch(renameLocalConversation({ conversationId, title }));
+        return true;
+      }
+
+      const result = await dispatch(
+        renameConversationThunk({ conversationId, title }),
+      );
+      return result.meta?.requestStatus === "fulfilled";
+    },
+    [dispatch],
+  );
+
+  const deleteConversation = useCallback(
+    async (conversationId) => {
+      if (!conversationId) return false;
+
+      const remainingCount = safeConversations.filter(
+        (c) => (c._id || c.id) !== conversationId,
+      ).length;
+
+      let ok = true;
+      if (conversationId.startsWith("local-") || !AiService.enabled) {
+        dispatch(removeLocalConversation(conversationId));
+      } else {
+        const result = await dispatch(deleteConversationThunk(conversationId));
+        ok = result.meta?.requestStatus === "fulfilled";
+      }
+
+      if (ok && remainingCount === 0) {
+        dispatch(addLocalConversation(localConversation()));
+      }
+      return ok;
+    },
+    [dispatch, safeConversations],
   );
 
   // Returns true if the messsage was sent, so the component knows to clear its draft.
@@ -194,6 +244,8 @@ export const useChat = (projectId, options = {}) => {
     enabled: AiService.enabled,
     createConversation,
     selectConversation,
+    renameConversation,
+    deleteConversation,
     sendMessage,
   };
 };

@@ -26,7 +26,6 @@ async function runtimeRequest(runtimeId, path, options = {}) {
   const response = await httpClient.request({
     url: `/runtime/${runtimeId}${path}`,
     ...restOptions,
-    skipAuth: true,
     data: data ?? body,
     headers: {
       ...options?.headers,

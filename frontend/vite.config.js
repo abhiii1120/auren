@@ -29,6 +29,31 @@ export default defineConfig({
       }
     },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: "react-vendor",
+              test: /node_modules[\\/](react|react-dom|react-router|scheduler)[\\/]/,
+              priority: 20,
+            },
+            {
+              name: "state-network",
+              test: /node_modules[\\/](@reduxjs|react-redux|redux|immer|axios)[\\/]/,
+              priority: 15,
+            },
+            {
+              name: "motion-vendor",
+              test: /node_modules[\\/](motion|framer-motion)[\\/]/,
+              priority: 10,
+            },
+          ],
+        },
+      },
+    },
+  },
   resolve:{
     alias:{
       "@": path.resolve(import.meta.dirname, "./src"),

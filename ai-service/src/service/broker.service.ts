@@ -1,6 +1,8 @@
 import amqplib from "amqplib";
 import { env } from "../config/env.js";
 import { projectModel } from "../models/project.model.js";
+import { ConversationModel } from "../models/conversation.model.js";
+import { MessageModel } from "../models/message.model.js";
 
 let channel: amqplib.Channel | null = null;
 
@@ -46,16 +48,46 @@ export async function consumeMessage(
   );
 }
 
-export async function setupConsumers(){
-consumeMessage('project_created',async (message) => {
-  if(!message) return
+export async function setupConsumers() {
+  await consumeMessage("project_created", async (message) => {
+    if (!message) return;
 
-  const content = JSON.parse(message.content.toString());
+    const content = JSON.parse(message.content.toString());
 
-  await projectModel.create({
-    projectId:content.projectId,
-    userId:content.userId,
-    context:""
-  })
-})
+    await projectModel.create({
+      projectId: content.projectId,
+      userId: content.userId,
+      context: "",
+    });
+  });
+
+  await consumeMessage("project_deleted", async (message) => {
+    if (!message) return;
+
+    const content = JSON.parse(message.content.toString());
+    const aiProject = await projectModel.findOneAndDelete({
+      projectId: content.projectId,
+      userId: content.userId,
+    });
+
+    const projectFilter = aiProject
+      ? [{ project: aiProject._id }, { project: content.projectId }]
+      : [{ project: content.projectId }];
+
+    const conversations = await ConversationModel.find({
+      $or: projectFilter as any,
+      user: content.userId as any,
+    }).select("_id");
+
+    const conversationIds = conversations.map((c) => c._id.toString());
+
+    if (conversationIds.length > 0) {
+      await MessageModel.deleteMany({
+        conversationId: { $in: conversationIds },
+      });
+      await ConversationModel.deleteMany({
+        _id: { $in: conversations.map((c) => c._id) },
+      });
+    }
+  });
 }

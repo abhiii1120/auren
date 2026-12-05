@@ -1,9 +1,11 @@
-import { Code2, Eye, PanelLeft, PanelRight, X } from "lucide-react";
+import { useState } from "react";
+import { Check, Code2, Eye, PanelLeft, PanelRight, Pencil, X } from "lucide-react";
 import { Link } from "react-router";
 import { Brand } from "@/components/ui/Brand.jsx";
 
 export function WorkspaceHeader({
   project,
+  onRenameProject,
   showLeftPanel = true,
   onToggleLeftPanel,
   showRightPanel = true,
@@ -11,6 +13,32 @@ export function WorkspaceHeader({
   mode = "code",
   onToggleMode,
 }) {
+  const [isEditingTitle, setIsEditingTitle] = useState(false);
+  const [draftTitle, setDraftTitle] = useState("");
+  const [isRenaming, setIsRenaming] = useState(false);
+
+  function beginRename() {
+    if (!onRenameProject) return;
+    setDraftTitle(project?.title || "");
+    setIsEditingTitle(true);
+  }
+
+  async function commitRename() {
+    const trimmed = draftTitle.trim();
+    if (!trimmed || trimmed === project?.title) {
+      setIsEditingTitle(false);
+      return;
+    }
+
+    setIsRenaming(true);
+    try {
+      await onRenameProject(trimmed);
+      setIsEditingTitle(false);
+    } finally {
+      setIsRenaming(false);
+    }
+  }
+
   return (
     <header className="flex h-ide-header items-center justify-between border-b border-ide-header-border bg-ide-header px-2 text-zinc-300 select-none">
       {/* Left side: Logo in 2/3 size */}
@@ -18,11 +46,70 @@ export function WorkspaceHeader({
         <Brand showText={false} size="size-[21px]" />
       </div>
 
-      {/* Middle: Project title with website name */}
-      <div className="pointer-events-none min-w-0 flex-1 px-4 text-center">
-        <span className="truncate text-[12px] font-normal text-ide-text-primary tracking-normal font-sans">
-          {project?.title || "Untitled Project"} - Auren
-        </span>
+      {/* Middle: Project title with website name (click pencil or double-click to rename) */}
+      <div className="flex min-w-0 flex-1 items-center justify-center px-4 text-center">
+        {isEditingTitle ? (
+          <div className="flex items-center gap-1">
+            <input
+              type="text"
+              autoFocus
+              value={draftTitle}
+              disabled={isRenaming}
+              onChange={(e) => setDraftTitle(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  commitRename();
+                } else if (e.key === "Escape") {
+                  setIsEditingTitle(false);
+                }
+              }}
+              className="w-56 rounded border border-white/15 bg-black/40 px-2 py-0.5 text-center text-[12px] text-white outline-none focus:border-cyan-500"
+              maxLength={120}
+            />
+            <button
+              type="button"
+              disabled={isRenaming}
+              onClick={commitRename}
+              className="grid size-5 place-items-center rounded text-emerald-400 hover:bg-white/10 cursor-pointer"
+              title="Save project name"
+              aria-label="Save project name"
+            >
+              <Check className="size-3" />
+            </button>
+            <button
+              type="button"
+              disabled={isRenaming}
+              onClick={() => setIsEditingTitle(false)}
+              className="grid size-5 place-items-center rounded text-zinc-400 hover:bg-white/10 hover:text-white cursor-pointer"
+              title="Cancel rename"
+              aria-label="Cancel rename"
+            >
+              <X className="size-3" />
+            </button>
+          </div>
+        ) : (
+          <div className="group inline-flex min-w-0 items-center gap-1.5">
+            <span
+              onDoubleClick={beginRename}
+              className="truncate text-[12px] font-normal text-ide-text-primary tracking-normal font-sans"
+              title={onRenameProject ? "Double-click to rename project" : undefined}
+            >
+              {project?.title || "Untitled Project"} - Auren
+            </span>
+            {onRenameProject && (
+              <button
+                type="button"
+                onClick={beginRename}
+                className="grid size-5 shrink-0 place-items-center rounded text-zinc-500 opacity-0 transition-opacity group-hover:opacity-100 hover:bg-white/10 hover:text-zinc-200 cursor-pointer"
+                title="Rename project"
+                aria-label="Rename project"
+              >
+                <Pencil className="size-3" />
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Right side: Panel toggles + Preview/Code toggle + Close project (X) button */}

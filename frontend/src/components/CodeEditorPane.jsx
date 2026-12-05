@@ -1,8 +1,9 @@
-import { useEffect, useRef } from "react";
-import { Editor } from "@monaco-editor/react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import { languageForPath } from "@/shared/utils/fileTree";
 import { FileCode2, FileJson2, FileText, Save, X } from "lucide-react";
 import { ArchLogo } from "@/components/ui/Brand.jsx";
+
+const Editor = lazy(() => import("@monaco-editor/react"));
 
 function getTabFileIcon(path) {
   if (!path) return <FileCode2 className="size-3.5 shrink-0 text-sky-400" />;
@@ -274,39 +275,47 @@ export function CodeEditorPane({
 
       <div className="min-h-0 flex-1">
         {activeTab ? (
-          <Editor
-            path={activeTab.path}
-            language={languageForPath(activeTab.path)}
-            value={activeTab.content}
-            theme="auren-dark"
-            beforeMount={handleEditorWillMount}
-            onMount={handleEditorDidMount}
-            onChange={(value) => onChange(activeTab.path, value || "")}
-            options={{
-              automaticLayout: true,
-              fontFamily:
-                "'Cascadia Code', 'Fira Code', 'Consolas', 'Courier New', monospace",
-              fontLigatures: true,
-              fontSize: 13,
-              lineHeight: 22,
-              minimap: { enabled: false },
-              padding: { top: 12, bottom: 12 },
-              scrollBeyondLastLine: false,
-              smoothScrolling: true,
-              tabSize: 2,
-              wordWrap: "on",
-              cursorBlinking: "smooth",
-              cursorSmoothCaretAnimation: "on",
-              renderLineHighlight: "all",
-              overviewRulerBorder: false,
-              hideCursorInOverviewRuler: true,
-            }}
-            loading={
+          <Suspense
+            fallback={
               <div className="grid h-full place-items-center text-xs font-semibold text-zinc-600">
                 Loading editor...
               </div>
             }
-          />
+          >
+            <Editor
+              path={activeTab.path}
+              language={languageForPath(activeTab.path)}
+              value={activeTab.content}
+              theme="auren-dark"
+              beforeMount={handleEditorWillMount}
+              onMount={handleEditorDidMount}
+              onChange={(value) => onChange(activeTab.path, value || "")}
+              options={{
+                automaticLayout: true,
+                fontFamily:
+                  "'Cascadia Code', 'Fira Code', 'Consolas', 'Courier New', monospace",
+                fontLigatures: true,
+                fontSize: 13,
+                lineHeight: 22,
+                minimap: { enabled: false },
+                padding: { top: 12, bottom: 12 },
+                scrollBeyondLastLine: false,
+                smoothScrolling: true,
+                tabSize: 2,
+                wordWrap: "on",
+                cursorBlinking: "smooth",
+                cursorSmoothCaretAnimation: "on",
+                renderLineHighlight: "all",
+                overviewRulerBorder: false,
+                hideCursorInOverviewRuler: true,
+              }}
+              loading={
+                <div className="grid h-full place-items-center text-xs font-semibold text-zinc-600">
+                  Loading editor...
+                </div>
+              }
+            />
+          </Suspense>
         ) : (
           <div className="grid h-full place-items-center px-8 select-none">
             <div className="flex flex-col items-center">
@@ -349,3 +358,5 @@ export function CodeEditorPane({
     </section>
   );
 }
+
+export default CodeEditorPane;

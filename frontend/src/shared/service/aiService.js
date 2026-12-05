@@ -21,6 +21,16 @@ export const AiService = {
     );
   },
 
+  renameConversation(conversationId, title) {
+    return httpClient.patch(`${AI_BASE}/conversations/${conversationId}`, {
+      title,
+    });
+  },
+
+  deleteConversation(conversationId) {
+    return httpClient.delete(`${AI_BASE}/conversations/${conversationId}`);
+  },
+
   async sendMessage({ conversationId, content, projectId, onToken }) {
     const isLocal = !conversationId || conversationId.startsWith("local-");
     const payload = {

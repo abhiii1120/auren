@@ -16,6 +16,18 @@ export const projectService = {
     const response = await httpClient.post(`/api/projects/${projectId}/launch`);
     return response.data?.project ?? response.project;
   },
+
+  async rename(projectId, title) {
+    const response = await httpClient.patch(`/api/projects/${projectId}`, {
+      title,
+    });
+    return response.data?.project ?? response.project;
+  },
+
+  async remove(projectId) {
+    const response = await httpClient.delete(`/api/projects/${projectId}`);
+    return response.data;
+  },
 };
 
 export const projectsApi = projectService;

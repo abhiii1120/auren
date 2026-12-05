@@ -3,6 +3,8 @@ import express, {
   type Request,
   type Response,
 } from "express";
+import Jwt from "jsonwebtoken";
+import { isValidObjectId } from "mongoose";
 import morgan from "morgan";
 import router from "../routes/index.routes.js";
 import { createProxyMiddleware, fixRequestBody } from "http-proxy-middleware";
@@ -10,7 +12,45 @@ import {
   onPreviewReaped,
   recordActivity,
 } from "../service/activity.service.js";
-import { errorHandler } from "../middlewares/error.middleware.js";
+import { env } from "../config/env.js";
+import { Project } from "../models/project.model.js";
+import { AppError, errorHandler } from "../middlewares/error.middleware.js";
+
+async function authorizeFileSystemRequest(
+  req: Request,
+  uniqueId: string,
+): Promise<void> {
+  const [scheme, token] = req.headers.authorization?.split(" ") ?? [];
+
+  if (scheme !== "Bearer" || !token) {
+    throw new AppError(401, "Expected Authorization: Bearer <token>");
+  }
+
+  let payload: { sub?: string };
+  try {
+    payload = Jwt.verify(token, env.ACCESS_TOKEN_SECRET) as { sub?: string };
+  } catch {
+    throw new AppError(401, "Invalid or expired access token");
+  }
+
+  if (!payload.sub) {
+    throw new AppError(401, "Invalid or expired access token");
+  }
+
+  const matchQuery = isValidObjectId(uniqueId)
+    ? { $or: [{ _id: uniqueId }, { runtimeId: uniqueId }] }
+    : { runtimeId: uniqueId };
+
+  const project = await Project.findOne(matchQuery).select("user").lean();
+
+  if (!project) {
+    throw new AppError(404, "Project not found");
+  }
+
+  if (project.user !== payload.sub) {
+    throw new AppError(403, "Forbidden: you do not have access to this project");
+  }
+}
 
 export function createApp() {
   let app = express();
@@ -48,6 +88,17 @@ export function createApp() {
       },
       on: {
         proxyReq: fixRequestBody,
+        error(err, _req, res) {
+          console.error(`[proxy] preview error (${targetUrl}):`, err.message);
+          if ("headersSent" in res && !res.headersSent && "writeHead" in res) {
+            res.writeHead(502, { "Content-Type": "application/json" });
+            res.end(
+              JSON.stringify({
+                message: "Preview environment is starting or unavailable",
+              }),
+            );
+          }
+        },
       },
     });
 
@@ -71,6 +122,20 @@ export function createApp() {
       },
       on: {
         proxyReq: fixRequestBody,
+        error(err, _req, res) {
+          console.error(
+            `[proxy] file-system error (${targetUrl}):`,
+            err.message,
+          );
+          if ("headersSent" in res && !res.headersSent && "writeHead" in res) {
+            res.writeHead(502, { "Content-Type": "application/json" });
+            res.end(
+              JSON.stringify({
+                message: "File server is starting or unavailable",
+              }),
+            );
+          }
+        },
       },
     });
 
@@ -80,25 +145,19 @@ export function createApp() {
   }
 
   /**
-   * Routes preview traffic to its pod.
+   * Routes preview and file-system traffic to the project's pod.
    *
-   * Request on a `*.preview.*` host are proxied to the matching kubernetes service.
-   * Every such request also refreshes the preview's Redis activity key,
-   * which is what keeps the idle reaper from tearing the pod down. Any other host
-   * falls through to the regular API routes.
+   * `*.file-system.*` requests are authenticated via Bearer JWT and authorized
+   * against project ownership before proxying to the pod's file server.
    */
-  app.use((req: Request, res: Response, next: NextFunction) => {
-    // xyz.localhost
+  app.use(async (req: Request, res: Response, next: NextFunction) => {
     const host = req.headers.host || "";
-
-    console.log("host: ", host);
 
     if (!host.includes("preview") && !host.includes("file-system")) {
       return next();
     }
 
     const subdomain = host.split(".");
-
     const uniqueId = subdomain[0];
 
     if (!uniqueId) {
@@ -106,12 +165,18 @@ export function createApp() {
         message: "Invalid preview URL",
       });
     }
-    void recordActivity(uniqueId);
 
     if (host.includes("file-system")) {
-      recordActivity(uniqueId);
+      try {
+        await authorizeFileSystemRequest(req, uniqueId);
+      } catch (error) {
+        return next(error);
+      }
+      void recordActivity(uniqueId);
       return getProxyForFiles(uniqueId)(req, res, next);
     }
+
+    void recordActivity(uniqueId);
     return getProxy(uniqueId)(req, res, next);
   });
 

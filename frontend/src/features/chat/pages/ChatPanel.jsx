@@ -12,9 +12,11 @@ import {
   ListFilter,
   MoreVertical,
   PanelLeft,
+  Pencil,
   Plus,
   Search,
   Settings2,
+  Trash2,
   UserRound,
   X,
 } from "lucide-react";
@@ -91,6 +93,9 @@ export function ChatPanel({ projectId, project, initialPrompt, onFilesChanged })
   const [showSearch, setShowSearch] = useState(false);
   const [historySearch, setHistorySearch] = useState("");
   const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const [editingConvId, setEditingConvId] = useState(null);
+  const [editingConvTitle, setEditingConvTitle] = useState("");
+  const [confirmDeleteConvId, setConfirmDeleteConvId] = useState(null);
 
   const authUser = useSelector((state) => state.auth?.user);
   const firstName = authUser?.name
@@ -103,9 +108,11 @@ export function ChatPanel({ projectId, project, initialPrompt, onFilesChanged })
     activeId,
     conversations,
     createConversation,
+    deleteConversation,
     error,
     isSending,
     messages,
+    renameConversation,
     selectConversation,
     sendMessage,
   } = useChat(projectId, { onAiComplete: onFilesChanged });
@@ -171,6 +178,34 @@ export function ChatPanel({ projectId, project, initialPrompt, onFilesChanged })
   const activeConversation = conversations.find(
     (c) => entityId(c) === activeId,
   );
+
+  function startRenameConversation(conv, e) {
+    e?.stopPropagation();
+    setConfirmDeleteConvId(null);
+    setEditingConvId(entityId(conv));
+    setEditingConvTitle(conv.title || "");
+  }
+
+  async function submitRenameConversation(convId, e) {
+    e?.stopPropagation();
+    const trimmed = editingConvTitle.trim();
+    if (!trimmed) {
+      setEditingConvId(null);
+      return;
+    }
+    const ok = await renameConversation(convId, trimmed);
+    if (ok) {
+      setEditingConvId(null);
+    }
+  }
+
+  async function handleDeleteConversation(convId, e) {
+    e?.stopPropagation();
+    const ok = await deleteConversation(convId);
+    if (ok) {
+      setConfirmDeleteConvId(null);
+    }
+  }
 
   // Filter messages to only show human-readable conversational messages
   const displayMessages = messages.filter((item) => {
@@ -377,14 +412,101 @@ export function ChatPanel({ projectId, project, initialPrompt, onFilesChanged })
                 const id = entityId(conv);
                 const isActive = id === activeId;
                 const timeStr = formatRelativeTime(conv.updatedAt || conv.createdAt);
+                const isEditing = editingConvId === id;
+                const isConfirmingDelete = confirmDeleteConvId === id;
+
+                if (isEditing) {
+                  return (
+                    <div
+                      key={id}
+                      className="flex items-center gap-1.5 rounded-xl bg-ide-tab-active p-2"
+                    >
+                      <input
+                        type="text"
+                        autoFocus
+                        value={editingConvTitle}
+                        onChange={(e) => setEditingConvTitle(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            submitRenameConversation(id, e);
+                          } else if (e.key === "Escape") {
+                            setEditingConvId(null);
+                          }
+                        }}
+                        className="min-w-0 flex-1 rounded border border-white/15 bg-black/30 px-2 py-1 text-xs text-white outline-none focus:border-cyan-500"
+                        maxLength={120}
+                      />
+                      <button
+                        type="button"
+                        onClick={(e) => submitRenameConversation(id, e)}
+                        className="grid size-6 shrink-0 place-items-center rounded text-emerald-400 hover:bg-emerald-500/15 cursor-pointer"
+                        title="Save title"
+                        aria-label="Save conversation title"
+                      >
+                        <Check className="size-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingConvId(null)}
+                        className="grid size-6 shrink-0 place-items-center rounded text-zinc-400 hover:bg-white/10 hover:text-white cursor-pointer"
+                        title="Cancel"
+                        aria-label="Cancel rename"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    </div>
+                  );
+                }
+
+                if (isConfirmingDelete) {
+                  return (
+                    <div
+                      key={id}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-2.5 text-xs"
+                    >
+                      <span className="truncate text-[11px] font-medium text-red-200">
+                        Delete &ldquo;{conv.title || "conversation"}&rdquo;?
+                      </span>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={(e) => handleDeleteConversation(id, e)}
+                          className="grid size-6 place-items-center rounded bg-red-500/20 text-red-300 hover:bg-red-500/35 cursor-pointer"
+                          title="Confirm delete"
+                          aria-label="Confirm delete conversation"
+                        >
+                          <Check className="size-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteConvId(null)}
+                          className="grid size-6 place-items-center rounded text-zinc-400 hover:bg-white/10 hover:text-white cursor-pointer"
+                          title="Cancel"
+                          aria-label="Cancel delete"
+                        >
+                          <X className="size-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                }
 
                 return (
-                  <button
+                  <div
                     key={id}
-                    type="button"
+                    role="button"
+                    tabIndex={0}
                     onClick={() => {
                       selectConversation(id);
                       setShowHistory(false);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        selectConversation(id);
+                        setShowHistory(false);
+                      }
                     }}
                     className={`group flex w-full flex-col rounded-xl p-2.5 text-left transition-all cursor-pointer ${
                       isActive
@@ -393,20 +515,46 @@ export function ChatPanel({ projectId, project, initialPrompt, onFilesChanged })
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-xs font-medium text-zinc-200">
+                      <span className="min-w-0 flex-1 truncate text-xs font-medium text-zinc-200">
                         {conv.title || "Untitled Conversation"}
                       </span>
-                      {timeStr && (
-                        <span className="shrink-0 text-[11px] text-zinc-500 font-normal">
-                          {timeStr}
-                        </span>
-                      )}
+                      <div className="flex shrink-0 items-center gap-1">
+                        <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                          <button
+                            type="button"
+                            onClick={(e) => startRenameConversation(conv, e)}
+                            className="grid size-5 place-items-center rounded text-zinc-400 hover:bg-white/10 hover:text-white cursor-pointer"
+                            title="Rename conversation"
+                            aria-label={`Rename ${conv.title || "conversation"}`}
+                          >
+                            <Pencil className="size-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditingConvId(null);
+                              setConfirmDeleteConvId(id);
+                            }}
+                            className="grid size-5 place-items-center rounded text-zinc-400 hover:bg-red-500/15 hover:text-red-400 cursor-pointer"
+                            title="Delete conversation"
+                            aria-label={`Delete ${conv.title || "conversation"}`}
+                          >
+                            <Trash2 className="size-3" />
+                          </button>
+                        </div>
+                        {timeStr && (
+                          <span className="text-[11px] text-zinc-500 font-normal">
+                            {timeStr}
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <div className="mt-1 flex items-center gap-1.5 text-[11px] text-zinc-500">
                       <Folder className="size-3 shrink-0 text-zinc-500" />
                       <span className="truncate">{projectName}</span>
                     </div>
-                  </button>
+                  </div>
                 );
               })
             )}

@@ -3,6 +3,7 @@ import {
   AppWindow,
   ArrowRight,
   ArrowUp,
+  Check,
   ChevronDown,
   Clock3,
   Compass,
@@ -16,10 +17,12 @@ import {
   LogOut,
   Mic,
   PenSquare,
+  Pencil,
   Plus,
   Search,
   Share2,
   Sparkles,
+  Trash2,
   Video,
   X,
 } from "lucide-react";
@@ -132,6 +135,10 @@ export function ProjectsPage() {
   const [showSearch, setShowSearch] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [activeNav, setActiveNav] = useState("new");
+  const [editingProjectId, setEditingProjectId] = useState(null);
+  const [editingTitle, setEditingTitle] = useState("");
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [busyProjectId, setBusyProjectId] = useState(null);
 
   const textareaRef = useRef(null);
   const dynamicPlaceholder = useTypewriter(PLACEHOLDER_PROMPTS);
@@ -199,6 +206,48 @@ export function ProjectsPage() {
 
   function handleLogout() {
     dispatch(logout());
+  }
+
+  function startRenameProject(proj) {
+    setConfirmDeleteId(null);
+    setEditingProjectId(entityId(proj));
+    setEditingTitle(proj.title || "");
+  }
+
+  async function submitRenameProject(projectId) {
+    const trimmed = editingTitle.trim();
+    if (!trimmed) {
+      setEditingProjectId(null);
+      return;
+    }
+
+    setError("");
+    setBusyProjectId(projectId);
+    try {
+      const updated = await projectsApi.rename(projectId, trimmed);
+      setProjects((prev) =>
+        prev.map((item) => (entityId(item) === projectId ? updated : item)),
+      );
+      setEditingProjectId(null);
+    } catch (requestError) {
+      setError(requestError.message || "Failed to rename project");
+    } finally {
+      setBusyProjectId(null);
+    }
+  }
+
+  async function handleDeleteProject(projectId) {
+    setError("");
+    setBusyProjectId(projectId);
+    try {
+      await projectsApi.remove(projectId);
+      setProjects((prev) => prev.filter((item) => entityId(item) !== projectId));
+      setConfirmDeleteId(null);
+    } catch (requestError) {
+      setError(requestError.message || "Failed to delete project");
+    } finally {
+      setBusyProjectId(null);
+    }
   }
 
   const filteredProjects = projects.filter((p) =>
@@ -339,17 +388,141 @@ export function ProjectsPage() {
                 {searchQuery ? "No matching projects" : "No projects yet"}
               </div>
             ) : (
-              filteredProjects.map((proj) => (
-                <Link
-                  key={entityId(proj)}
-                  to={`/projects/${entityId(proj)}`}
-                  state={{ project: proj }}
-                  className="group flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-zinc-400 transition-colors hover:bg-white/[0.05] hover:text-zinc-200"
-                >
-                  <AppWindow className="size-3.5 text-zinc-500 transition-colors group-hover:text-zinc-300 shrink-0" />
-                  <span className="truncate">{proj.title}</span>
-                </Link>
-              ))
+              filteredProjects.map((proj) => {
+                const id = entityId(proj);
+                const isEditing = editingProjectId === id;
+                const isConfirmingDelete = confirmDeleteId === id;
+                const isBusy = busyProjectId === id;
+
+                if (isEditing) {
+                  return (
+                    <div
+                      key={id}
+                      className="flex items-center gap-1.5 rounded-lg bg-white/[0.06] px-2 py-1.5"
+                    >
+                      <input
+                        type="text"
+                        autoFocus
+                        value={editingTitle}
+                        disabled={isBusy}
+                        onChange={(e) => setEditingTitle(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            submitRenameProject(id);
+                          } else if (e.key === "Escape") {
+                            setEditingProjectId(null);
+                          }
+                        }}
+                        className="min-w-0 flex-1 rounded border border-white/15 bg-black/30 px-2 py-0.5 text-xs text-white outline-none focus:border-cyan-500"
+                        maxLength={120}
+                      />
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => submitRenameProject(id)}
+                        className="grid size-6 shrink-0 place-items-center rounded text-emerald-400 hover:bg-emerald-500/15 cursor-pointer"
+                        title="Save name"
+                        aria-label="Save project name"
+                      >
+                        {isBusy ? (
+                          <LoaderCircle className="size-3.5 animate-spin" />
+                        ) : (
+                          <Check className="size-3.5" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => setEditingProjectId(null)}
+                        className="grid size-6 shrink-0 place-items-center rounded text-zinc-400 hover:bg-white/10 hover:text-white cursor-pointer"
+                        title="Cancel"
+                        aria-label="Cancel rename"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    </div>
+                  );
+                }
+
+                if (isConfirmingDelete) {
+                  return (
+                    <div
+                      key={id}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-xs"
+                    >
+                      <span className="truncate text-[11px] font-medium text-red-200">
+                        Delete &ldquo;{proj.title}&rdquo;?
+                      </span>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleDeleteProject(id)}
+                          className="grid size-6 place-items-center rounded bg-red-500/20 text-red-300 hover:bg-red-500/35 cursor-pointer"
+                          title="Confirm delete"
+                          aria-label="Confirm delete project"
+                        >
+                          {isBusy ? (
+                            <LoaderCircle className="size-3 animate-spin" />
+                          ) : (
+                            <Check className="size-3.5" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="grid size-6 place-items-center rounded text-zinc-400 hover:bg-white/10 hover:text-white cursor-pointer"
+                          title="Cancel"
+                          aria-label="Cancel delete"
+                        >
+                          <X className="size-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div
+                    key={id}
+                    className="group flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-zinc-400 transition-colors hover:bg-white/[0.05] hover:text-zinc-200"
+                  >
+                    <Link
+                      to={`/projects/${id}`}
+                      state={{ project: proj }}
+                      className="flex min-w-0 flex-1 items-center gap-2.5 px-1 py-1"
+                    >
+                      <AppWindow className="size-3.5 text-zinc-500 transition-colors group-hover:text-zinc-300 shrink-0" />
+                      <span className="truncate">{proj.title}</span>
+                    </Link>
+                    <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                      <button
+                        type="button"
+                        onClick={() => startRenameProject(proj)}
+                        className="grid size-6 place-items-center rounded text-zinc-400 hover:bg-white/10 hover:text-white cursor-pointer"
+                        title="Rename project"
+                        aria-label={`Rename ${proj.title}`}
+                      >
+                        <Pencil className="size-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingProjectId(null);
+                          setConfirmDeleteId(id);
+                        }}
+                        className="grid size-6 place-items-center rounded text-zinc-400 hover:bg-red-500/15 hover:text-red-400 cursor-pointer"
+                        title="Delete project"
+                        aria-label={`Delete ${proj.title}`}
+                      >
+                        <Trash2 className="size-3" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
             )}
           </div>
         </div>

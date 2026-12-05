@@ -69,3 +69,30 @@ export const sendMessage = createAsyncThunk(
     }
   },
 );
+
+export const renameConversation = createAsyncThunk(
+  "chat/renameConversation",
+  async ({ conversationId, title }, { rejectWithValue }) => {
+    try {
+      const { data } = await AiService.renameConversation(
+        conversationId,
+        title,
+      );
+      return data.conversation || data;
+    } catch (error) {
+      return rejectWithValue(parseError(error));
+    }
+  },
+);
+
+export const deleteConversation = createAsyncThunk(
+  "chat/deleteConversation",
+  async (conversationId, { rejectWithValue }) => {
+    try {
+      await AiService.deleteConversation(conversationId);
+      return { conversationId };
+    } catch (error) {
+      return rejectWithValue(parseError(error));
+    }
+  },
+);

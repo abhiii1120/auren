@@ -10,7 +10,7 @@ import {
   isPodAlive,
   isPodRunning,
 } from "./kubernetes.service.js";
-import { recordActivity } from "./activity.service.js";
+import { recordActivity, stopTracking } from "./activity.service.js";
 
 export function createProject(userId: string, title: string) {
   return Project.create({ user: userId, title });
@@ -90,4 +90,51 @@ export async function launchProject(projectId: string, userId: string) {
     await project.save();
     throw error;
   }
+}
+
+export async function renameProject(
+  projectId: string,
+  userId: string,
+  title: string,
+) {
+  if (!isValidObjectId(projectId)) {
+    throw new AppError(404, "Project not found");
+  }
+
+  const project = await Project.findOneAndUpdate(
+    { _id: projectId, user: userId },
+    { $set: { title } },
+    { new: true },
+  );
+
+  if (!project) {
+    throw new AppError(404, "Project not found");
+  }
+
+  return project;
+}
+
+export async function deleteProject(projectId: string, userId: string) {
+  if (!isValidObjectId(projectId)) {
+    throw new AppError(404, "Project not found");
+  }
+
+  const project = await Project.findOneAndDelete({
+    _id: projectId,
+    user: userId,
+  });
+
+  if (!project) {
+    throw new AppError(404, "Project not found");
+  }
+
+  const runtimeId = project.runtimeId || project._id.toString();
+
+  await Promise.allSettled([
+    deleteService(`nextjs-service-${runtimeId}`),
+    deletePod(`nextjs-pod-${runtimeId}`),
+    stopTracking(runtimeId),
+  ]);
+
+  return project;
 }
