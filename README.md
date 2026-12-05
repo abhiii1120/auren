@@ -235,6 +235,8 @@ The nginx Ingress (`pineapple`) routes traffic inside the cluster:
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/projects` | Bearer JWT | List projects belonging to the authenticated user |
 | `POST` | `/api/projects` | Bearer JWT | Create project in MongoDB and publish `project_created` to RabbitMQ |
+| `PATCH` | `/api/projects/:projectId` | Bearer JWT | Rename an owned project |
+| `DELETE` | `/api/projects/:projectId` | Bearer JWT | Delete an owned project, tear down its K8s Pod/Service, and publish `project_deleted` |
 | `POST` | `/api/projects/:projectId/launch` | Bearer JWT | Provision/verify Kubernetes Pod & Service and refresh Redis activity TTL |
 | `GET` | `/_status/healthz`, `/_status/readyz` | Public | Liveness and readiness probes |
 
@@ -248,13 +250,15 @@ The nginx Ingress (`pineapple`) routes traffic inside the cluster:
 | `GET` | `/api/ai/projects/:projectId/conversations` | Bearer JWT | List non-empty conversations for a project |
 | `POST` | `/api/ai/projects/:projectId/conversations` | Bearer JWT | Create a new conversation |
 | `GET` | `/api/ai/conversations/:conversationId/messages` | Bearer JWT | Fetch sanitized user & final AI messages |
+| `PATCH` | `/api/ai/conversations/:conversationId` | Bearer JWT | Rename an owned conversation |
+| `DELETE` | `/api/ai/conversations/:conversationId` | Bearer JWT | Delete an owned conversation and all its messages |
 | `POST` | `/api/ai/message` | Bearer JWT | Run Blaze agent & stream SSE events (`token`, `done`, `error`) with `X-Conversation-Id` / `X-Conversation-Title` headers |
 | `GET` | `/_status/healthz`, `/_status/readyz` | Public | Liveness and readiness probes |
 
 </details>
 
 <details>
-<summary><strong>express-file-server</strong> — Sandbox Sidecar (Port <code>8080</code> / Service <code>8000</code>)</summary>
+<summary><strong>express-file-server</strong> — Sandbox Sidecar (Port <code>8080</code> / Service <code>8000</code>, protected via <code>project-service</code> JWT &amp; ownership proxy)</summary>
 
 | Method | Path | Description |
 | :--- | :--- | :--- |
@@ -284,8 +288,8 @@ kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/cont
 kubectl wait --namespace ingress-nginx --for=condition=ready pod --selector=app.kubernetes.io/component=controller --timeout=90s
 ```
 
-### 2. Configure Kubernetes Secrets & RBAC
-Create `k8s/secrets.yml` using `k8s/secrets.example.yml` as a template, and ensure the `ai` secret referenced by `k8s/ai-deployment.yml` is also present:
+### 2. Configure Kubernetes Secrets
+Create `k8s/secrets.yml` using [`k8s/secrets.example.yml`](k8s/secrets.example.yml) as a template (applied automatically by `skaffold.yml` alongside `k8s/rbac.yml`):
 
 ```yaml
 # Example k8s/secrets.yml (do not commit real credentials)
@@ -347,36 +351,43 @@ stringData:
 type: Opaque
 ```
 
-Apply RBAC so `project-service` can manage sandbox pods and services:
-```bash
-kubectl apply -f k8s/rbac.yml
-```
-
-### 3. Run the Frontend Locally
-`frontend/vite.config.js` proxies `/api/*` to `http://localhost` (your local `ingress-nginx`) and `/runtime/<runtimeId>/*` to `<runtimeId>.file-system.localhost`:
+### 3. Deploy Backend & Build Sandbox Images (One-Time / When Backend Changes)
+[`skaffold.yml`](skaffold.yml) builds all 6 images locally (`push: false`, `imagePullPolicy: IfNotPresent`), tags `nextjs-boilerplate:latest`, `express-file-server:latest`, and `sync-service:latest` for dynamically spawned sandbox pods, and applies all [`k8s/`](k8s/ingress.yml) manifests (`rbac.yml`, `secrets.yml`, Deployments, Services, Ingress):
 
 ```bash
-cd frontend
-npm install
-npm run dev
-```
-
-### 4. Run Backend Services in Local Kubernetes (Recommended)
-The repository includes [`skaffold.yml`](skaffold.yml) configured to build all 6 images locally (`push: false`, `imagePullPolicy: IfNotPresent`), enable `tsx watch` hot-sync for `auth-service` and `project-service`, tag `nextjs-boilerplate:latest`, `express-file-server:latest`, and `sync-service:latest` for dynamically spawned sandbox pods, and apply all [`k8s/`](k8s/ingress.yml) manifests (`rbac.yml`, `secrets.yml`, Deployments, Services, Ingress):
-
-```bash
-# Option A: Deploy once and keep pods running in Docker Desktop K8s (persists after exit)
+# Deploy once and keep pods running in Docker Desktop K8s (persists across restarts)
 skaffold run
 
-# Then forward ingress-nginx port 80 -> localhost:80
-kubectl port-forward -n ingress-nginx svc/ingress-nginx-controller 80:80
-
-# Option B: Active backend dev with live file sync + automatic port-forward on 80
-skaffold dev --port-forward --cleanup=false
+# Verify all backend pods are 1/1 Running
+kubectl get pods
 ```
 
-Once pods are `Running`, open `http://localhost:5173` in your browser.
-- **Standalone Dev Alternative**: You can also run `npm run dev` individually inside `auth-service/`, `project-service/`, and `ai-service/` with `.env` files configured (see `project-service/.env.example`), noting that `project-service` pod creation requires an active Kubernetes cluster context.
+> **Tip (`skaffold run` vs `skaffold dev`)**: `skaffold dev` tears down all Kubernetes resources on `Ctrl+C`. Use `skaffold run` so your backend stays running in Docker Desktop Kubernetes, or use `skaffold dev --port-forward --cleanup=false` when actively editing backend code with `tsx watch` hot-sync so pods stay alive when you exit.
+
+### 4. Start Local Traffic & Frontend (Daily Workflow)
+Once deployed with `skaffold run`, you do **not** need to run Skaffold again to start the app—just port-forward `ingress-nginx` and run Vite:
+
+1. **Terminal 1 — Port-forward `ingress-nginx` to port `80`**:
+   ```bash
+   kubectl port-forward -n ingress-nginx svc/ingress-nginx-controller 80:80
+   ```
+   > **Why this is required on Windows Docker Desktop**: Kind-based Docker Desktop clusters assign `ingress-nginx` an internal Docker IP (`172.18.0.x`), and `127.0.0.1:80` can stall (`Error: socket hang up` in Vite) due to `wslrelay.exe` / `com.docker.backend.exe`. Running `kubectl port-forward ... 80:80` binds `[::1]:80`, allowing `http://localhost`, `*.preview.localhost`, and `*.file-system.localhost` to route cleanly into the cluster.
+
+2. **Terminal 2 — Start the React frontend**:
+   `frontend/vite.config.js` proxies `/api/*` to `http://localhost` and `/runtime/<runtimeId>/*` to `<runtimeId>.file-system.localhost`:
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+
+3. **Open `http://localhost:5173`** in your browser.
+
+#### Quick Local Sanity Check
+```bash
+# Should return HTTP 401 from Express (not timeout / socket hang up)
+curl -i http://localhost/api/auth/me
+```
 
 ---
 

@@ -72,6 +72,7 @@ export async function recordActivity(uniqueId: string) {
  */
 export async function stopTracking(uniqueId: string) {
   await redis.del(`${ACTIVITY_KEY_PREFIX}${uniqueId}`);
+  await redis.publish(REAPED_CHANNEL, uniqueId);
 }
 
 /**

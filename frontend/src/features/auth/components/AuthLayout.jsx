@@ -1,6 +1,8 @@
+import { lazy, Suspense } from "react";
 import { motion } from "motion/react";
-import AeroShards from "@/components/AeroShards";
 import AuthCards from "./AuthCards";
+
+const AeroShards = lazy(() => import("@/components/AeroShards"));
 
 const container = {
   hidden: {},
@@ -58,34 +60,36 @@ const AuthLayout = ({ children,data }) => {
               </div>
             </motion.div>
 
-            <AeroShards
-              shardColor="#b4a6f0"
-              accentColor="#818cf8"
-              placement="full"
-              material="glass"
-              markers="dots"
-              count={1950}
-              depthOfField={0.74}
-              vignette={0.5}
-              mouseInteraction
-              pulseOnClick
-              holdToGather
-              lightMode={false}
-              shardSize={1.18}
-              spread={0.92}
-              twist={0.79}
-              billow={1.1}
-              speed={0.82}
-              scale={0.75}
-              glow={0.56}
-              grain={0.09}
-              intro
-              mouseStrength={0.99}
-              parallax={0.43}
-              paused={false}
-              style={{ width: "100%", height: "100%", position: "relative" }}
-              onError={() => {}}
-            />
+            <Suspense fallback={null}>
+              <AeroShards
+                shardColor="#b4a6f0"
+                accentColor="#818cf8"
+                placement="full"
+                material="glass"
+                markers="dots"
+                count={1950}
+                depthOfField={0.74}
+                vignette={0.5}
+                mouseInteraction
+                pulseOnClick
+                holdToGather
+                lightMode={false}
+                shardSize={1.18}
+                spread={0.92}
+                twist={0.79}
+                billow={1.1}
+                speed={0.82}
+                scale={0.75}
+                glow={0.56}
+                grain={0.09}
+                intro
+                mouseStrength={0.99}
+                parallax={0.43}
+                paused={false}
+                style={{ width: "100%", height: "100%", position: "relative" }}
+                onError={() => {}}
+              />
+            </Suspense>
           </div>
           <div className="w-full md:w-2/5 h-full flex items-center justify-center overflow-y-auto">
             {children}

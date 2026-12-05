@@ -1,8 +1,10 @@
 import { createSlice } from "@reduxjs/toolkit";
 import {
   createConversation,
+  deleteConversation,
   fetchConversations,
   fetchMessages,
+  renameConversation,
   sendMessage,
 } from "./chatThunk";
 
@@ -46,6 +48,26 @@ let chatSlice = createSlice({
         if (msg) {
           msg.content = content;
         }
+      }
+    },
+    renameLocalConversation(state, action) {
+      const { conversationId, title } = action.payload;
+      const conv = state.conversations.find(
+        (item) => entityId(item) === conversationId,
+      );
+      if (conv) {
+        conv.title = title;
+      }
+    },
+    removeLocalConversation(state, action) {
+      const conversationId = action.payload;
+      state.conversations = state.conversations.filter(
+        (item) => entityId(item) !== conversationId,
+      );
+      delete state.messagesByConversation[conversationId];
+      if (state.activeId === conversationId) {
+        const next = state.conversations[0];
+        state.activeId = next ? entityId(next) : null;
       }
     },
   },
@@ -136,6 +158,27 @@ let chatSlice = createSlice({
           ].filter((m) => !m.isStreaming || m.content);
         }
       })
+      .addCase(renameConversation.fulfilled, (state, action) => {
+        const updated = action.payload;
+        const targetId = entityId(updated);
+        const conv = state.conversations.find(
+          (item) => entityId(item) === targetId,
+        );
+        if (conv) {
+          conv.title = updated.title;
+        }
+      })
+      .addCase(deleteConversation.fulfilled, (state, action) => {
+        const { conversationId } = action.payload;
+        state.conversations = state.conversations.filter(
+          (item) => entityId(item) !== conversationId,
+        );
+        delete state.messagesByConversation[conversationId];
+        if (state.activeId === conversationId) {
+          const next = state.conversations[0];
+          state.activeId = next ? entityId(next) : null;
+        }
+      })
       .addMatcher(
         (action) =>
           action.type.startsWith("chat/") && action.type.endsWith("/rejected"),
@@ -156,5 +199,7 @@ export const {
   addLocalConversation,
   addLocalMessage,
   updateStreamingMessage,
+  renameLocalConversation,
+  removeLocalConversation,
 } = chatSlice.actions;
 export default chatSlice.reducer;

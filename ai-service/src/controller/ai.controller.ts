@@ -1,3 +1,4 @@
+import { isValidObjectId } from "mongoose";
 import { MessageModel } from "../models/message.model.js";
 import { ConversationModel } from "../models/conversation.model.js";
 import { projectModel } from "../models/project.model.js";
@@ -374,6 +375,10 @@ export async function getMessagesController(
     }
 
     const { conversationId } = req.params;
+    if (typeof conversationId !== "string" || !isValidObjectId(conversationId)) {
+      throw new AppError(404, "Conversation not found");
+    }
+
     const conversation = await ConversationModel.findOne({
       _id: conversationId as any,
       user: user.id as any,
@@ -410,6 +415,83 @@ export async function getMessagesController(
     });
 
     res.status(200).json({ messages });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function renameConversationController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const user = req.user;
+    if (!user) {
+      throw new AppError(401, "Unauthorized");
+    }
+
+    const { conversationId } = req.params;
+    if (typeof conversationId !== "string" || !isValidObjectId(conversationId)) {
+      throw new AppError(404, "Conversation not found");
+    }
+
+    const title =
+      typeof req.body?.title === "string" ? req.body.title.trim() : "";
+    if (!title || title.length > 120) {
+      throw new AppError(400, "Title must contain between 1 to 120 characters");
+    }
+
+    const conversation = await ConversationModel.findOneAndUpdate(
+      {
+        _id: conversationId as any,
+        user: user.id as any,
+      },
+      { $set: { title } },
+      { new: true },
+    );
+
+    if (!conversation) {
+      throw new AppError(404, "Conversation not found");
+    }
+
+    res.status(200).json({ conversation });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function deleteConversationController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const user = req.user;
+    if (!user) {
+      throw new AppError(401, "Unauthorized");
+    }
+
+    const { conversationId } = req.params;
+    if (typeof conversationId !== "string" || !isValidObjectId(conversationId)) {
+      throw new AppError(404, "Conversation not found");
+    }
+
+    const conversation = await ConversationModel.findOneAndDelete({
+      _id: conversationId as any,
+      user: user.id as any,
+    });
+
+    if (!conversation) {
+      throw new AppError(404, "Conversation not found");
+    }
+
+    await MessageModel.deleteMany({ conversationId: conversation.id });
+
+    res.status(200).json({
+      message: "Conversation deleted successfully",
+      conversationId: conversation.id,
+    });
   } catch (error) {
     next(error);
   }

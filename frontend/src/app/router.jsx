@@ -1,3 +1,4 @@
+import { lazy, Suspense, useEffect } from "react";
 import {
   createBrowserRouter,
   Navigate,
@@ -5,15 +6,21 @@ import {
   RouterProvider,
   useLocation,
 } from "react-router";
-import Login from "../features/auth/pages/Login";
-import Register from "../features/auth/pages/Register";
+import { useDispatch } from "react-redux";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { LoadingScreen } from "@/components/LoadingScreen";
-import ProjectsPage from "@/features/projects/pages/ProjectsPage";
-import WorkspacePage from "@/features/projects/pages/WorkspacePage";
-import { useDispatch } from "react-redux";
-import { useEffect } from "react";
 import { bootstrapSession } from "@/features/auth/state/authThunk";
+
+const Login = lazy(() => import("../features/auth/pages/Login"));
+const Register = lazy(() => import("../features/auth/pages/Register"));
+const ProjectsPage = lazy(() => import("@/features/projects/pages/ProjectsPage"));
+const WorkspacePage = lazy(() => import("@/features/projects/pages/WorkspacePage"));
+
+function withSuspense(element, label = "Loading...") {
+  return (
+    <Suspense fallback={<LoadingScreen label={label} />}>{element}</Suspense>
+  );
+}
 
 function ProtectedRoute() {
   const { isloading, initialized, user } = useAuth();
@@ -50,11 +57,11 @@ const router = createBrowserRouter([
       {
         index: true,
         path: "/login",
-        element: <Login />,
+        element: withSuspense(<Login />, "Loading sign in"),
       },
       {
         path: "/register",
-        element: <Register />,
+        element: withSuspense(<Register />, "Loading sign up"),
       },
     ],
   },
@@ -64,11 +71,11 @@ const router = createBrowserRouter([
     children: [
       {
         index: true,
-        element: <ProjectsPage />,
+        element: withSuspense(<ProjectsPage />, "Loading projects"),
       },
       {
         path: ":projectId",
-        element: <WorkspacePage />,
+        element: withSuspense(<WorkspacePage />, "Loading workspace"),
       },
     ],
   },

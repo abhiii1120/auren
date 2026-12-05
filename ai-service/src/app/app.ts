@@ -1,6 +1,7 @@
 import express from 'express';
 import morgan from 'morgan';
 import router from '../routes/index.routes.js';
+import { errorHandler } from '../middlewares/error.middleware.js';
 
 let app = express();
 
@@ -19,5 +20,7 @@ app.get("/_status/readyz",(req,res) => {
         status:"ok",
     });
 })
+
+app.use(errorHandler);
 
 export default app;

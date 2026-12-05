@@ -1,15 +1,27 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, LoaderCircle, RotateCcw } from 'lucide-react'
 import { Link, useLocation, useParams } from 'react-router'
 import { filesApi } from '@/shared/service/filesService.js'
 import { projectsApi } from '@/shared/service/projectService.js'
-import { Brand } from '@/components/ui/Brand.jsx'
 import { LoadingScreen } from '@/components/LoadingScreen.jsx'
 import { WorkspaceHeader } from '../components/WorkspaceHeader.jsx'
-import { ChatPanel } from '@/features/chat/pages/ChatPanel.jsx'
-import { CodeEditorPane } from '@/components/CodeEditorPane.jsx'
-import { FileExplorer } from '@/components/FileExplorer.jsx'
-import { PreviewPane } from '@/components/PreviewPane.jsx'
+
+const ChatPanel = lazy(() => import('@/features/chat/pages/ChatPanel.jsx'))
+const CodeEditorPane = lazy(() => import('@/components/CodeEditorPane.jsx'))
+const FileExplorer = lazy(() => import('@/components/FileExplorer.jsx'))
+const PreviewPane = lazy(() =>
+  import('@/components/PreviewPane.jsx').then((mod) => ({
+    default: mod.PreviewPane,
+  })),
+)
+
+function PaneFallback() {
+  return (
+    <div className="grid h-full min-h-0 place-items-center bg-ide-shell text-xs text-zinc-500">
+      <LoaderCircle className="size-4 animate-spin" />
+    </div>
+  )
+}
 
 function entityId(entity) {
   return entity?._id || entity?.id
@@ -291,10 +303,16 @@ export function WorkspacePage() {
     setPreviewRefreshKey((key) => key + 1)
   }
 
+  async function handleRenameProject(newTitle) {
+    const updated = await projectsApi.rename(projectId, newTitle)
+    setProject(updated)
+  }
+
   return (
     <main className="workspace-shell h-svh overflow-hidden bg-ide-shell text-white">
       <WorkspaceHeader
         project={project}
+        onRenameProject={handleRenameProject}
         showLeftPanel={showLeftPanel}
         onToggleLeftPanel={() => setShowLeftPanel((prev) => !prev)}
         showRightPanel={showRightPanel}
@@ -308,38 +326,46 @@ export function WorkspacePage() {
           {mode === 'code' ? (
             <div className={`workspace-code-grid h-full ${!showLeftPanel ? '!grid-cols-1' : ''}`}>
               {showLeftPanel && (
-                <FileExplorer
-                  runtimeId={runtimeId}
-                  filePaths={filePaths}
-                  activePath={activePath}
-                  onOpen={openFile}
-                  onRefresh={refreshFiles}
-                  onRelocate={relocateOpenPaths}
-                  onRemove={removeOpenPaths}
-                  projectName={project?.title || "Auren"}
-                />
+                <Suspense fallback={<PaneFallback />}>
+                  <FileExplorer
+                    runtimeId={runtimeId}
+                    filePaths={filePaths}
+                    activePath={activePath}
+                    onOpen={openFile}
+                    onRefresh={refreshFiles}
+                    onRelocate={relocateOpenPaths}
+                    onRemove={removeOpenPaths}
+                    projectName={project?.title || "Auren"}
+                  />
+                </Suspense>
               )}
-              <CodeEditorPane
-                tabs={tabs}
-                activePath={activePath}
-                onSelect={setActivePath}
-                onClose={closeFile}
-                onChange={changeFile}
-                onSave={saveFile}
-                isSaving={isSaving}
-              />
+              <Suspense fallback={<PaneFallback />}>
+                <CodeEditorPane
+                  tabs={tabs}
+                  activePath={activePath}
+                  onSelect={setActivePath}
+                  onClose={closeFile}
+                  onChange={changeFile}
+                  onSave={saveFile}
+                  isSaving={isSaving}
+                />
+              </Suspense>
             </div>
           ) : (
-            <PreviewPane previewUrl={previewUrl} refreshKey={previewRefreshKey} />
+            <Suspense fallback={<PaneFallback />}>
+              <PreviewPane previewUrl={previewUrl} refreshKey={previewRefreshKey} />
+            </Suspense>
           )}
         </div>
         {showRightPanel && (
-          <ChatPanel
-            projectId={projectId}
-            project={project}
-            initialPrompt={location.state?.initialPrompt}
-            onFilesChanged={handleFilesChanged}
-          />
+          <Suspense fallback={<PaneFallback />}>
+            <ChatPanel
+              projectId={projectId}
+              project={project}
+              initialPrompt={location.state?.initialPrompt}
+              onFilesChanged={handleFilesChanged}
+            />
+          </Suspense>
         )}
       </div>
     </main>
