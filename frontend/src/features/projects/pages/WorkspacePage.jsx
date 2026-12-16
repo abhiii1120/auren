@@ -264,6 +264,7 @@ export function WorkspacePage() {
   }
 
   const previewUrl = project.previewUrl || (runtimeId ? `http://${runtimeId}.preview.localhost` : '')
+  const iframeSrc = import.meta.env.DEV && runtimeId ? `/preview/${encodeURIComponent(runtimeId)}/` : previewUrl
 
   async function handleFilesChanged({ filesModified = true } = {}) {
     if (!filesModified) return
@@ -321,10 +322,10 @@ export function WorkspacePage() {
         onToggleMode={() => setMode((current) => (current === 'code' ? 'preview' : 'code'))}
       />
 
-      <div className={`workspace-grid h-[calc(100svh-var(--ide-header-height))] ${!showRightPanel ? '!grid-cols-1' : ''}`}>
-        <div className="min-h-0 min-w-0">
+      <div className={`workspace-grid h-[calc(100svh-var(--ide-header-height))] ${!showRightPanel ? 'workspace-grid--single !grid-cols-1' : ''}`}>
+        <div className="h-full min-h-0 min-w-0">
           {mode === 'code' ? (
-            <div className={`workspace-code-grid h-full ${!showLeftPanel ? '!grid-cols-1' : ''}`}>
+            <div className={`workspace-code-grid h-full ${!showLeftPanel ? 'workspace-code-grid--single !grid-cols-1' : ''}`}>
               {showLeftPanel && (
                 <Suspense fallback={<PaneFallback />}>
                   <FileExplorer
@@ -353,7 +354,7 @@ export function WorkspacePage() {
             </div>
           ) : (
             <Suspense fallback={<PaneFallback />}>
-              <PreviewPane previewUrl={previewUrl} refreshKey={previewRefreshKey} />
+              <PreviewPane previewUrl={previewUrl} iframeSrc={iframeSrc} refreshKey={previewRefreshKey} />
             </Suspense>
           )}
         </div>

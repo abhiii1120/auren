@@ -16,6 +16,7 @@ import {
   LoaderCircle,
   LogOut,
   Mic,
+  PanelLeft,
   PenSquare,
   Pencil,
   Plus,
@@ -134,6 +135,9 @@ export function ProjectsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [showSearch, setShowSearch] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [showSidebar, setShowSidebar] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 768 : true,
+  );
   const [activeNav, setActiveNav] = useState("new");
   const [editingProjectId, setEditingProjectId] = useState(null);
   const [editingTitle, setEditingTitle] = useState("");
@@ -255,14 +259,36 @@ export function ProjectsPage() {
   );
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-projects-bg-primary font-sans text-white select-none">
-      {/* 1. Left Sidebar */}
-      <aside className="flex h-full w-64 shrink-0 flex-col border-r border-white/[0.06] bg-projects-sidebar p-3">
+    <div className="relative flex h-svh w-full overflow-hidden bg-projects-bg-primary font-sans text-white select-none">
+      {/* Mobile Drawer Backdrop */}
+      {showSidebar && (
+        <div
+          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px] md:hidden"
+          onClick={() => setShowSidebar(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* 1. Left Sidebar (Collapsible on Desktop, Slide-Over Drawer on Mobile) */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 flex h-full w-72 max-w-[85vw] shrink-0 flex-col border-r border-white/[0.06] bg-projects-sidebar p-3 transition-transform duration-200 ease-out md:static md:w-64 md:max-w-none md:translate-x-0 ${
+          showSidebar ? "translate-x-0" : "-translate-x-full md:hidden"
+        }`}
+      >
         {/* Top Header / Workspace Selector */}
         <div className="relative mb-2">
-          {/* Project Arch Logo */}
-          <div className="mb-4 flex items-center px-1">
+          {/* Project Arch Logo + Sidebar Toggle */}
+          <div className="mb-4 flex items-center justify-between px-1">
             <ArchLogo className="size-6 text-white transition-opacity hover:opacity-100 opacity-90" />
+            <button
+              type="button"
+              onClick={() => setShowSidebar(false)}
+              className="grid size-7 place-items-center rounded text-zinc-400 transition-colors hover:bg-white/10 hover:text-zinc-200 cursor-pointer"
+              title="Hide Sidebar"
+              aria-label="Toggle Sidebar"
+            >
+              <PanelLeft className="size-4" />
+            </button>
           </div>
 
           {/* User Workspace Button */}
@@ -309,6 +335,7 @@ export function ProjectsPage() {
             type="button"
             onClick={() => {
               setActiveNav("new");
+              if (window.innerWidth < 768) setShowSidebar(false);
               textareaRef.current?.focus();
             }}
             className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
@@ -492,12 +519,15 @@ export function ProjectsPage() {
                     <Link
                       to={`/projects/${id}`}
                       state={{ project: proj }}
+                      onClick={() => {
+                        if (window.innerWidth < 768) setShowSidebar(false);
+                      }}
                       className="flex min-w-0 flex-1 items-center gap-2.5 px-1 py-1"
                     >
                       <AppWindow className="size-3.5 text-zinc-500 transition-colors group-hover:text-zinc-300 shrink-0" />
                       <span className="truncate">{proj.title}</span>
                     </Link>
-                    <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                    <div className="flex shrink-0 items-center gap-0.5 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100">
                       <button
                         type="button"
                         onClick={() => startRenameProject(proj)}
@@ -529,7 +559,7 @@ export function ProjectsPage() {
       </aside>
 
       {/* 2. Main Ambient Canvas (Center) */}
-      <main className="relative flex flex-1 flex-col justify-between overflow-hidden bg-projects-canvas p-6 select-text">
+      <main className="relative flex min-w-0 flex-1 flex-col justify-between overflow-y-auto overflow-x-hidden bg-projects-canvas p-4 sm:p-6 select-text">
         {/* Atmospheric Glow Mesh Backdrop (Exactly like Lovable Screenshot) */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
           {/* Deep top subtle gradient */}
@@ -541,16 +571,34 @@ export function ProjectsPage() {
           {/* Mid subtle cyan shimmer */}
           <div className="absolute top-[40%] right-[0%] h-[400px] w-[400px] rounded-full bg-cyan-500/15 blur-[140px]" />
         </div>
+
+        {/* Top Bar with Sidebar Re-open Toggle */}
+        <div className="relative z-20 flex h-8 shrink-0 items-center">
+          {!showSidebar && (
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowSidebar(true)}
+                className="grid size-7 place-items-center rounded border border-white/10 bg-white/[0.04] text-zinc-300 backdrop-blur-md transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
+                title="Show Sidebar"
+                aria-label="Toggle Sidebar"
+              >
+                <PanelLeft className="size-4" />
+              </button>
+              <ArchLogo className="size-5.5 text-white/90" />
+            </div>
+          )}
+        </div>
     
         {/* Central Hero Section */}
-        <div className="relative z-10 mx-auto flex w-full max-w-2xl flex-col items-center justify-center my-auto px-4">
+        <div className="relative z-10 mx-auto flex w-full max-w-2xl flex-col items-center justify-center my-auto px-1 sm:px-4">
           {/* Heading */}
-          <h1 className="mb-8 text-center text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+          <h1 className="mb-5 text-center text-2xl font-semibold tracking-tight text-white sm:mb-8 sm:text-4xl">
             Got an idea, {firstName}?
           </h1>
 
           {/* Central Chat Input Box */}
-          <div className="w-full rounded-2xl border border-white/10 bg-projects-card/85 p-4 shadow-[0_20px_60px_rgba(0,0,0,0.6)] backdrop-blur-2xl transition-all focus-within:border-white/20 focus-within:shadow-[0_0_50px_rgba(59,130,246,0.12)]">
+          <div className="w-full rounded-2xl border border-white/10 bg-projects-card/85 p-3 sm:p-4 shadow-[0_20px_60px_rgba(0,0,0,0.6)] backdrop-blur-2xl transition-all focus-within:border-white/20 focus-within:shadow-[0_0_50px_rgba(59,130,246,0.12)]">
             <textarea
               ref={textareaRef}
               rows={2}
@@ -559,7 +607,7 @@ export function ProjectsPage() {
               onKeyDown={handleKeyDown}
               placeholder={dynamicPlaceholder}
               disabled={isCreating}
-              className="w-full resize-none bg-transparent px-1 text-sm font-normal text-zinc-100 placeholder:text-zinc-500 outline-none leading-relaxed min-h-[52px]"
+              className="w-full resize-none bg-transparent px-1 text-base sm:text-sm font-normal text-zinc-100 placeholder:text-zinc-500 outline-none leading-relaxed min-h-[52px]"
             />
 
             {/* Bottom Row inside Input Box */}
@@ -612,7 +660,7 @@ export function ProjectsPage() {
           </div>
 
           {/* Quick Action Pills Below the Input Box */}
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+          <div className="mt-3 sm:mt-4 flex flex-wrap items-center justify-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -620,7 +668,7 @@ export function ProjectsPage() {
                 setPrompt(text);
                 textareaRef.current?.focus();
               }}
-              className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-zinc-300 backdrop-blur-md transition-colors hover:border-white/20 hover:bg-white/[0.08] cursor-pointer"
+              className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] sm:px-3 sm:text-xs text-zinc-300 backdrop-blur-md transition-colors hover:border-white/20 hover:bg-white/[0.08] cursor-pointer"
             >
               <Layout className="size-3 text-zinc-400" />
               <span>Create an app</span>
@@ -633,7 +681,7 @@ export function ProjectsPage() {
                 setPrompt(text);
                 textareaRef.current?.focus();
               }}
-              className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-zinc-300 backdrop-blur-md transition-colors hover:border-white/20 hover:bg-white/[0.08] cursor-pointer"
+              className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] sm:px-3 sm:text-xs text-zinc-300 backdrop-blur-md transition-colors hover:border-white/20 hover:bg-white/[0.08] cursor-pointer"
             >
               <ImageIcon className="size-3 text-zinc-400" />
               <span>Generate gallery portfolio</span>
@@ -646,7 +694,7 @@ export function ProjectsPage() {
                 setPrompt(text);
                 textareaRef.current?.focus();
               }}
-              className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-zinc-300 backdrop-blur-md transition-colors hover:border-white/20 hover:bg-white/[0.08] cursor-pointer"
+              className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] sm:px-3 sm:text-xs text-zinc-300 backdrop-blur-md transition-colors hover:border-white/20 hover:bg-white/[0.08] cursor-pointer"
             >
               <Video className="size-3 text-zinc-400" />
               <span>Generate video streaming platform</span>

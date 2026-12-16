@@ -137,7 +137,7 @@
 body {
   margin: 0;
   min-width: 320px;
-  min-height: 100vh;
+  min-height: 100svh;
 }
 
 button,
@@ -254,21 +254,19 @@ button:not(:disabled),
   }
 
   .workspace-shell {
-    height: auto;
-    min-height: 100svh;
-    overflow: visible;
-  }
-
-  .workspace-shell > header {
-    position: sticky;
-    top: 0;
-    z-index: 30;
+    height: 100svh;
+    overflow: hidden;
   }
 
   .workspace-grid {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(520px, 65svh) minmax(420px, 55svh);
-    height: auto;
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    height: calc(100svh - var(--ide-header-height));
+    overflow: hidden;
+  }
+
+  .workspace-grid.workspace-grid--single {
+    grid-template-rows: minmax(0, 1fr);
   }
 
   .workspace-grid > aside {
@@ -284,7 +282,12 @@ button:not(:disabled),
 @media (max-width: 480px) {
   .workspace-code-grid {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 210px minmax(320px, 1fr);
+    grid-template-rows: minmax(0, 0.42fr) minmax(0, 0.58fr);
+    overflow: hidden;
+  }
+
+  .workspace-code-grid.workspace-code-grid--single {
+    grid-template-rows: minmax(0, 1fr);
   }
 
   .workspace-code-grid > aside {

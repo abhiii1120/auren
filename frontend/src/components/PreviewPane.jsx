@@ -1,17 +1,18 @@
 import { useState } from 'react'
 import { ExternalLink, MonitorUp, RefreshCw } from 'lucide-react'
 
-export function PreviewPane({ previewUrl, refreshKey = 0 }) {
+export function PreviewPane({ previewUrl, iframeSrc, refreshKey = 0 }) {
   const [frameKey, setFrameKey] = useState(0)
+  const resolvedSrc = iframeSrc || previewUrl
 
   return (
-    <section className="flex h-full min-h-0 w-full flex-col bg-ide-shell p-3">
+    <section className="flex h-full min-h-0 w-full flex-col bg-ide-shell p-2 sm:p-3">
       <div className="flex h-10 shrink-0 items-center justify-between rounded-t-md border border-b-0 border-white/10 bg-ide-preview-header px-3">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="size-2 rounded-full bg-emerald-400" />
+          <span className="size-2 shrink-0 rounded-full bg-emerald-400" />
           <span className="truncate font-mono text-[10px] text-zinc-400">{previewUrl || 'Preview unavailable'}</span>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           <button className="grid size-7 place-items-center rounded text-zinc-500 hover:bg-white/8 hover:text-white" type="button" onClick={() => setFrameKey((key) => key + 1)} aria-label="Refresh preview" title="Refresh preview">
             <RefreshCw className="size-3.5" />
           </button>
@@ -22,12 +23,12 @@ export function PreviewPane({ previewUrl, refreshKey = 0 }) {
           )}
         </div>
       </div>
-      <div className="min-h-0 flex-1 overflow-hidden rounded-b-md border border-white/10 bg-white">
-        {previewUrl ? (
+      <div className="relative min-h-0 flex-1 overflow-hidden rounded-b-md border border-white/10 bg-white">
+        {resolvedSrc ? (
           <iframe
             key={`${refreshKey}-${frameKey}`}
-            className="h-full w-full border-0"
-            src={previewUrl}
+            className="absolute inset-0 block h-full w-full border-0"
+            src={resolvedSrc}
             title="Project preview"
             allow="clipboard-read; clipboard-write"
             sandbox="allow-downloads allow-forms allow-modals allow-popups allow-same-origin allow-scripts"

@@ -47,7 +47,7 @@ export function WorkspaceHeader({
       </div>
 
       {/* Middle: Project title with website name (click pencil or double-click to rename) */}
-      <div className="flex min-w-0 flex-1 items-center justify-center px-4 text-center">
+      <div className="flex min-w-0 flex-1 items-center justify-center px-1.5 sm:px-4 text-center">
         {isEditingTitle ? (
           <div className="flex items-center gap-1">
             <input
